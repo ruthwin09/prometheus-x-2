@@ -1,9 +1,11 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
-anomalib>=1.1.0
-gradio>=4.0.0
-opencv-python-headless
-timm
-scikit-learn
-pillow
+torch>=2.0.0
+torchvision>=0.15.0
+timm>=0.9.0
+streamlit>=1.30.0
+plotly>=5.15.0
+pandas>=2.0.0
+scikit-learn>=1.2.0
+scipy>=1.10.0
+opencv-python-headless>=4.8.0
+pillow>=9.5.0
