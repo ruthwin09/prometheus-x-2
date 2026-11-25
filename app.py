@@ -43,48 +43,205 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for Soft Sage / Modern Industrial Design matching user aesthetic
+# Custom CSS for UI Theme matching https://github.com/neonjava/ui-designs (White & Green theme with animated moving leaves)
 st.markdown("""
 <style>
-    /* Main Background & Typography */
+    /* Google Fonts */
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+    /* Global Background: Mint / Sage Green with Depth */
     .stApp {
-        background-color: #F3F7F4;
-        color: #1F362B;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        background: linear-gradient(145deg, #CFE3D3 0%, #BCD8C4 50%, #B2D1BA 100%) !important;
+        font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
+        color: #1B382B !important;
+        min-height: 100vh;
+        overflow-x: hidden;
     }
-    
-    /* Header Card */
-    .header-box {
-        background: #FFFFFF;
-        border: 1px solid #D8E6DD;
-        border-radius: 12px;
-        padding: 20px 28px;
-        margin-bottom: 22px;
-        box-shadow: 0 2px 10px rgba(31, 54, 43, 0.04);
+
+    /* Floating Animated Leaves Background */
+    .leaves-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 0;
+        overflow: hidden;
     }
-    .header-title {
-        font-size: 28px;
-        font-weight: 700;
-        color: #1F362B;
-        margin: 0;
+
+    .leaf {
+        position: absolute;
+        width: 32px;
+        height: 20px;
+        background: radial-gradient(ellipse at 40% 40%, #528B6A 0%, #3B6F50 80%, #2A543B 100%);
+        border-radius: 80% 0 80% 0;
+        opacity: 0.55;
+        filter: drop-shadow(0 2px 4px rgba(27, 56, 43, 0.15));
+        animation: floatLeaf 18s linear infinite;
+    }
+
+    .leaf::after {
+        content: '';
+        position: absolute;
+        top: 48%;
+        left: 10%;
+        width: 80%;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.35);
+        transform: rotate(5deg);
+    }
+
+    /* Diverse Leaves Positioning and Timing */
+    .leaf:nth-child(1)  { left: 6%;  animation-duration: 17s; animation-delay: 0s;  transform: scale(0.85); }
+    .leaf:nth-child(2)  { left: 18%; animation-duration: 21s; animation-delay: 3s;  transform: scale(1.1); }
+    .leaf:nth-child(3)  { left: 32%; animation-duration: 19s; animation-delay: 7s;  transform: scale(0.75); }
+    .leaf:nth-child(4)  { left: 45%; animation-duration: 24s; animation-delay: 1s;  transform: scale(1.2); }
+    .leaf:nth-child(5)  { left: 58%; animation-duration: 18s; animation-delay: 9s;  transform: scale(0.9); }
+    .leaf:nth-child(6)  { left: 72%; animation-duration: 22s; animation-delay: 4s;  transform: scale(1.05); }
+    .leaf:nth-child(7)  { left: 85%; animation-duration: 16s; animation-delay: 8s;  transform: scale(0.8); }
+    .leaf:nth-child(8)  { left: 93%; animation-duration: 20s; animation-delay: 11s; transform: scale(0.95); }
+    .leaf:nth-child(9)  { left: 24%; animation-duration: 23s; animation-delay: 13s; transform: scale(1.15); }
+    .leaf:nth-child(10) { left: 65%; animation-duration: 19s; animation-delay: 15s; transform: scale(0.7); }
+
+    @keyframes floatLeaf {
+        0% {
+            top: -10%;
+            transform: translateX(0px) rotate(0deg) rotateY(0deg);
+            opacity: 0;
+        }
+        10% {
+            opacity: 0.6;
+        }
+        50% {
+            transform: translateX(80px) rotate(160deg) rotateY(180deg);
+            opacity: 0.7;
+        }
+        90% {
+            opacity: 0.5;
+        }
+        100% {
+            top: 105%;
+            transform: translateX(-40px) rotate(360deg) rotateY(360deg);
+            opacity: 0;
+        }
+    }
+
+    /* Main Container Elevation */
+    .block-container {
+        position: relative;
+        z-index: 1;
+        max-width: 1300px !important;
+        padding-top: 1.5rem !important;
+        padding-bottom: 3rem !important;
+    }
+
+    /* Header Styling matching screenshot */
+    .brand-header {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 16px;
+        margin-bottom: 24px;
     }
-    .header-subtitle {
-        font-size: 14px;
-        color: #557564;
-        margin-top: 6px;
+    .brand-leaf-icon {
+        font-size: 40px;
+        filter: drop-shadow(0 2px 6px rgba(45, 90, 70, 0.2));
+    }
+    .brand-title {
+        font-size: 32px;
+        font-weight: 700;
+        color: #1F3D2B;
+        margin: 0;
+        letter-spacing: -0.5px;
+        font-family: 'Space Grotesk', sans-serif;
+    }
+    .brand-subtitle {
+        font-size: 15px;
+        color: #3E614D;
+        margin-top: 4px;
         margin-bottom: 0;
+        font-weight: 500;
     }
-    
+
+    /* Clean White Cards */
+    .white-card {
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(8px);
+        border: 1px solid rgba(220, 235, 225, 0.9);
+        border-radius: 16px;
+        padding: 24px;
+        box-shadow: 0 4px 20px rgba(27, 56, 43, 0.06);
+        margin-bottom: 20px;
+    }
+
+    .card-label {
+        font-size: 12px;
+        font-weight: 700;
+        color: #4C755E;
+        text-transform: uppercase;
+        letter-spacing: 1.2px;
+        margin-bottom: 14px;
+        display: block;
+    }
+
+    /* Dropzone area matching screenshot */
+    .dropzone-box {
+        border: 2px dashed #9EBEA8;
+        border-radius: 12px;
+        background: #F4FAF5;
+        padding: 36px 20px;
+        text-align: center;
+        color: #3D634E;
+        font-size: 15px;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        margin-bottom: 16px;
+    }
+    .dropzone-box:hover {
+        border-color: #35674A;
+        background: #EDF7EF;
+    }
+
+    /* Console terminal box matching screenshot */
+    .console-box {
+        background: #F4FAF5;
+        border: 1px solid #D1E5D6;
+        border-radius: 12px;
+        padding: 16px 20px;
+        min-height: 230px;
+        max-height: 280px;
+        overflow-y: auto;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 13.5px;
+        color: #2F5942;
+        line-height: 1.6;
+    }
+
+    /* Dark Forest Green Buttons matching screenshot */
+    .stButton>button {
+        background-color: #2F5D44 !important;
+        color: #FFFFFF !important;
+        border: none !important;
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+        font-size: 14px !important;
+        padding: 10px 22px !important;
+        box-shadow: 0 3px 10px rgba(47, 93, 68, 0.25) !important;
+        transition: all 0.15s ease-in-out !important;
+    }
+    .stButton>button:hover {
+        background-color: #244B36 !important;
+        transform: translateY(-1px) !important;
+        box-shadow: 0 5px 14px rgba(47, 93, 68, 0.35) !important;
+    }
+
     /* Metric Cards */
     .metric-card {
-        background: #FFFFFF;
-        border: 1px solid #DCE8E1;
-        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid #D6E6DB;
+        border-radius: 12px;
         padding: 14px 18px;
-        box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+        box-shadow: 0 2px 8px rgba(31, 61, 43, 0.04);
         text-align: center;
     }
     .metric-value {
@@ -94,84 +251,100 @@ st.markdown("""
         line-height: 1.2;
     }
     .metric-label {
-        font-size: 12px;
-        font-weight: 600;
-        color: #648473;
+        font-size: 11px;
+        font-weight: 700;
+        color: #587E69;
         text-transform: uppercase;
-        letter-spacing: 0.5px;
+        letter-spacing: 0.6px;
         margin-top: 4px;
     }
-    
+
     /* Status Badges */
     .badge-pass {
-        background-color: #E6F7EC;
-        color: #137333;
-        border: 1px solid #C4EED0;
-        padding: 4px 12px;
+        background-color: #E2F5E7;
+        color: #1B6637;
+        border: 1px solid #B8E4C3;
+        padding: 5px 14px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
     }
     .badge-flagged {
-        background-color: #FFF3E0;
-        color: #D96800;
-        border: 1px solid #FFE0B2;
-        padding: 4px 12px;
+        background-color: #FFF2DF;
+        color: #BF5E00;
+        border: 1px solid #FFDEB0;
+        padding: 5px 14px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
     }
     .badge-confirmed {
         background-color: #FCE8E6;
-        color: #C5221F;
-        border: 1px solid #FAD2CF;
-        padding: 4px 12px;
+        color: #B8201D;
+        border: 1px solid #F7C6C2;
+        padding: 5px 14px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
     }
     .badge-uncertain {
-        background-color: #FEF7E0;
-        color: #B06000;
-        border: 1px solid #FEEFC3;
-        padding: 4px 12px;
+        background-color: #FEF7DE;
+        color: #9C5700;
+        border: 1px solid #FEEAAB;
+        padding: 5px 14px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
     }
     .badge-cleared {
-        background-color: #E8F0FE;
-        color: #1A73E8;
-        border: 1px solid #D2E3FC;
-        padding: 4px 12px;
+        background-color: #E6F1FE;
+        color: #1765CC;
+        border: 1px solid #C5DEFC;
+        padding: 5px 14px;
         border-radius: 20px;
         font-weight: 600;
         font-size: 13px;
     }
-    
-    /* Review Queue Card */
-    .review-item-card {
-        background: #FFFFFF;
-        border: 1px solid #D8E6DD;
+
+    /* Tabs Styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.45);
+        padding: 6px;
         border-radius: 12px;
-        padding: 18px;
-        margin-bottom: 18px;
-        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
     }
-    
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 600;
+        color: #315843;
+    }
+    .stTabs [aria-selected="true"] {
+        background: #FFFFFF !important;
+        color: #1F3D2B !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+
     /* Sidebar Styling */
     [data-testid="stSidebar"] {
-        background-color: #EBF2ED;
-        border-right: 1px solid #D5E3DB;
-    }
-    
-    /* Button Styles */
-    .stButton>button {
-        border-radius: 8px;
-        font-weight: 600;
-        transition: all 0.15s ease-in-out;
+        background: rgba(240, 248, 242, 0.95) !important;
+        border-right: 1px solid #CDE0D3 !important;
     }
 </style>
+
+<!-- Moving Leaves HTML Canvas -->
+<div class="leaves-container">
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+    <div class="leaf"></div>
+</div>
 """, unsafe_allow_html=True)
 
 
@@ -198,6 +371,12 @@ if "is_running" not in st.session_state:
     st.session_state.is_running = False
 if "normal_fit_done" not in st.session_state:
     st.session_state.normal_fit_done = False
+if "console_logs" not in st.session_state:
+    st.session_state.console_logs = [
+        "Prometheus-X industrial inspection engine online.",
+        "Models: WideResNet-50 (Stage 1) + DINOv2 (Stage 2).",
+        "Waiting for an image..."
+    ]
 
 
 # ==========================================
@@ -288,16 +467,116 @@ with st.sidebar:
 
 
 # ==========================================
-# Main Header
+# Main Header matching Screenshot Aesthetic
 # ==========================================
 st.markdown("""
-<div class="header-box">
-    <h1 class="header-title">🍃 PROMETHEUS-X</h1>
-    <p class="header-subtitle">
-        Photo &rarr; quick check &rarr; closer look &rarr; a person decides. Trained on good images only.
-    </p>
+<div class="brand-header">
+    <div class="brand-leaf-icon">🍃</div>
+    <div>
+        <h1 class="brand-title">Prometheus-X</h1>
+        <p class="brand-subtitle">Photo &rarr; quick check &rarr; closer look &rarr; a person decides. Trained on good images only.</p>
+    </div>
 </div>
 """, unsafe_allow_html=True)
+
+
+# ==========================================
+# Twin Cards: [ADD IMAGE] and [CONSOLE]
+# ==========================================
+card_col1, card_col2 = st.columns(2)
+
+with card_col1:
+    st.markdown("""
+    <div class="white-card">
+        <span class="card-label">ADD IMAGE</span>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    uploaded_file = st.file_uploader(
+        "Click or drop a product photo here",
+        type=["png", "jpg", "jpeg", "bmp", "tiff", "webp"],
+        label_visibility="collapsed"
+    )
+    
+    check_btn = st.button("Check image", use_container_width=True)
+    
+    if check_btn:
+        if uploaded_file is not None:
+            if not st.session_state.normal_fit_done:
+                st.warning("Please fit models on normal images first (sidebar).")
+            else:
+                user_pil = Image.open(uploaded_file).convert("RGB")
+                fname = uploaded_file.name
+                
+                # Timestamp
+                t_str = time.strftime("%H:%M:%S")
+                st.session_state.console_logs.append(f"[{t_str}] Processing uploaded photo: {fname}")
+                
+                # Stage 1
+                s1_res = st.session_state.stage1_model.predict(user_pil)
+                if s1_res["is_flagged"]:
+                    st.session_state.console_logs.append(
+                        f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} >= {s1_res['threshold']:.3f} &rarr; FLAGGED ({s1_res['severity']})"
+                    )
+                    # Stage 2
+                    s2_res = st.session_state.stage2_model.verify(user_pil)
+                    st.session_state.console_logs.append(
+                        f"[{t_str}] Stage 2 (DINOv2 Closer Look): Score {s2_res['verifier_score']:.4f} &rarr; Verdict: {s2_res['verdict']}"
+                    )
+                    # VLM Explainer
+                    exp = st.session_state.vlm_explainer.explain(
+                        user_pil, s1_res["heatmap"], s1_res["raw_score"], s1_res["severity"],
+                        s2_res["verdict"], s2_res["verifier_score"]
+                    )
+                    st.session_state.console_logs.append(f"[{t_str}] VLM Diagnostic: {exp['defect_type']}. {exp['recommendation']}")
+                    
+                    # Add to Review Queue
+                    st.session_state.review_queue.append({
+                        "image_name": fname,
+                        "image_path": "uploaded",
+                        "pil_image": user_pil,
+                        "stage1_res": s1_res,
+                        "stage2_res": s2_res,
+                        "explanation": exp,
+                        "priority": s2_res["priority"],
+                        "timestamp": t_str
+                    })
+                    st.session_state.review_queue.sort(key=lambda x: x["priority"])
+                else:
+                    st.session_state.console_logs.append(
+                        f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} < {s1_res['threshold']:.3f} &rarr; PASS (Nominal Specimen)"
+                    )
+                st.rerun()
+        else:
+            # Check current conveyor item
+            if inspection_images:
+                curr_img_path = inspection_images[st.session_state.conveyor_index % len(inspection_images)]
+                test_pil = Image.open(curr_img_path).convert("RGB")
+                fname = Path(curr_img_path).name
+                t_str = time.strftime("%H:%M:%S")
+                
+                s1_res = st.session_state.stage1_model.predict(test_pil)
+                if s1_res["is_flagged"]:
+                    s2_res = st.session_state.stage2_model.verify(test_pil)
+                    st.session_state.console_logs.append(
+                        f"[{t_str}] Checked {fname}: FLAGGED (S1: {s1_res['raw_score']:.3f}, S2: {s2_res['verifier_score']:.3f} - {s2_res['verdict']})"
+                    )
+                else:
+                    st.session_state.console_logs.append(
+                        f"[{t_str}] Checked {fname}: PASS (Nominal, Score: {s1_res['raw_score']:.3f})"
+                    )
+                st.rerun()
+
+with card_col2:
+    console_text = "<br>".join(st.session_state.console_logs[-8:])
+    st.markdown(f"""
+    <div class="white-card">
+        <span class="card-label">CONSOLE</span>
+        <div class="console-box">
+            {console_text}
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
 
 # Auto-fit models on first load if not already done
