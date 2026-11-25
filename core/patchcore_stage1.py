@@ -252,15 +252,22 @@ class WideResNetPatchCore:
         }
 
     def _compute_severity(self, score: float, is_flagged: bool, heatmap: np.ndarray) -> str:
+        """
+        Exact Severity Rules from PROMETHEUS-X Project Specification (Page 5 & 6):
+        - CRITICAL: Defect area above 5 percent of the image, OR peak score above 2.0 times the threshold
+        - MODERATE: Defect area above 1 percent, OR peak score above 1.5 times the threshold
+        - MINOR: Anything else that is above the threshold
+        - PASS: Score at or below the threshold
+        """
         if not is_flagged:
             return "Nominal (Pass)"
             
-        defect_area = float(np.mean(heatmap > 0.6) * 100)
-        score_margin = score - self.threshold
+        defect_area = float(np.mean(heatmap > 0.55) * 100)
         
-        if defect_area > 5.0 or score_margin > 0.20:
+        # Rule check relative to threshold
+        if defect_area > 5.0 or score > (2.0 * self.threshold):
             return "Critical"
-        elif defect_area > 1.8 or score_margin > 0.08:
+        elif defect_area > 1.0 or score > (1.5 * self.threshold):
             return "Moderate"
         else:
             return "Minor"

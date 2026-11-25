@@ -50,18 +50,21 @@ st.set_page_config(
 st.markdown("""
 <style>
     /* Google Fonts */
-    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-    /* Global Background: Ultra-Light Mint / Sage Green (100% Light Theme) */
+    /* Global Background: Exact Pastel Sage Canvas matching Zen Browser UI */
     .stApp {
-        background: linear-gradient(135deg, #F0F8F3 0%, #E6F3EB 45%, #DFEFE5 100%) !important;
-        font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
-        color: #214432 !important;
+        background-color: #BDD8C4 !important;
+        background-image: radial-gradient(#C6DEC9 15%, transparent 16%), radial-gradient(#B6D3BD 15%, transparent 16%) !important;
+        background-size: 60px 60px !important;
+        background-position: 0 0, 30px 30px !important;
+        font-family: 'Space Mono', 'JetBrains Mono', monospace !important;
+        color: #1E3E2B !important;
         min-height: 100vh;
         overflow-x: hidden;
     }
 
-    /* Floating Animated Leaves Background - Light & Airy */
+    /* Floating Animated Leaves Background - Matching Screenshot */
     .leaves-container {
         position: fixed;
         top: 0;
@@ -75,166 +78,172 @@ st.markdown("""
 
     .leaf {
         position: absolute;
-        width: 30px;
+        width: 32px;
         height: 18px;
-        background: radial-gradient(ellipse at 40% 40%, #7CB994 0%, #5E9F76 80%, #4A8760 100%);
-        border-radius: 80% 0 80% 0;
-        opacity: 0.40;
-        filter: drop-shadow(0 2px 4px rgba(45, 90, 60, 0.08));
-        animation: floatLeaf 18s linear infinite;
+        background: radial-gradient(ellipse at 35% 35%, #568B6B 0%, #3B6F4F 75%, #2B573C 100%);
+        border-radius: 85% 0 85% 0;
+        opacity: 0.65;
+        filter: drop-shadow(0 2px 4px rgba(25, 55, 35, 0.16));
+        animation: floatLeaf 22s linear infinite;
     }
 
     .leaf::after {
         content: '';
         position: absolute;
         top: 48%;
-        left: 10%;
-        width: 80%;
+        left: 8%;
+        width: 84%;
         height: 1px;
-        background: rgba(255, 255, 255, 0.45);
-        transform: rotate(5deg);
+        background: rgba(255, 255, 255, 0.35);
+        transform: rotate(4deg);
     }
 
-    /* Diverse Leaves Positioning and Timing */
-    .leaf:nth-child(1)  { left: 6%;  animation-duration: 17s; animation-delay: 0s;  transform: scale(0.85); }
-    .leaf:nth-child(2)  { left: 18%; animation-duration: 21s; animation-delay: 3s;  transform: scale(1.1); }
-    .leaf:nth-child(3)  { left: 32%; animation-duration: 19s; animation-delay: 7s;  transform: scale(0.75); }
-    .leaf:nth-child(4)  { left: 45%; animation-duration: 24s; animation-delay: 1s;  transform: scale(1.2); }
-    .leaf:nth-child(5)  { left: 58%; animation-duration: 18s; animation-delay: 9s;  transform: scale(0.9); }
-    .leaf:nth-child(6)  { left: 72%; animation-duration: 22s; animation-delay: 4s;  transform: scale(1.05); }
-    .leaf:nth-child(7)  { left: 85%; animation-duration: 16s; animation-delay: 8s;  transform: scale(0.8); }
-    .leaf:nth-child(8)  { left: 93%; animation-duration: 20s; animation-delay: 11s; transform: scale(0.95); }
-    .leaf:nth-child(9)  { left: 24%; animation-duration: 23s; animation-delay: 13s; transform: scale(1.15); }
-    .leaf:nth-child(10) { left: 65%; animation-duration: 19s; animation-delay: 15s; transform: scale(0.7); }
+    /* Fixed & Animated Leaves Positioned like Screenshot */
+    .leaf:nth-child(1)  { left: 5%;  top: 15%; animation-duration: 24s; animation-delay: 0s;  transform: rotate(35deg) scale(0.9); }
+    .leaf:nth-child(2)  { left: 16%; top: 40%; animation-duration: 20s; animation-delay: 4s;  transform: rotate(-45deg) scale(1.1); }
+    .leaf:nth-child(3)  { left: 28%; top: 75%; animation-duration: 26s; animation-delay: 9s;  transform: rotate(110deg) scale(0.8); }
+    .leaf:nth-child(4)  { left: 43%; top: 25%; animation-duration: 21s; animation-delay: 2s;  transform: rotate(-15deg) scale(1.15); }
+    .leaf:nth-child(5)  { left: 52%; top: 60%; animation-duration: 25s; animation-delay: 7s;  transform: rotate(65deg) scale(0.85); }
+    .leaf:nth-child(6)  { left: 67%; top: 80%; animation-duration: 22s; animation-delay: 5s;  transform: rotate(140deg) scale(1.05); }
+    .leaf:nth-child(7)  { left: 80%; top: 35%; animation-duration: 28s; animation-delay: 11s; transform: rotate(-60deg) scale(0.95); }
+    .leaf:nth-child(8)  { left: 91%; top: 70%; animation-duration: 19s; animation-delay: 3s;  transform: rotate(40deg) scale(1.1); }
+    .leaf:nth-child(9)  { left: 11%; top: 85%; animation-duration: 27s; animation-delay: 13s; transform: rotate(120deg) scale(0.85); }
+    .leaf:nth-child(10) { left: 88%; top: 18%; animation-duration: 23s; animation-delay: 8s;  transform: rotate(-85deg) scale(0.75); }
 
     @keyframes floatLeaf {
         0% {
-            top: -10%;
-            transform: translateX(0px) rotate(0deg) rotateY(0deg);
-            opacity: 0;
-        }
-        10% {
-            opacity: 0.45;
+            transform: translateY(0px) rotate(0deg);
         }
         50% {
-            transform: translateX(70px) rotate(160deg) rotateY(180deg);
-            opacity: 0.50;
-        }
-        90% {
-            opacity: 0.35;
+            transform: translateY(20px) rotate(15deg);
         }
         100% {
-            top: 105%;
-            transform: translateX(-35px) rotate(360deg) rotateY(360deg);
-            opacity: 0;
+            transform: translateY(0px) rotate(0deg);
         }
     }
 
-    /* Main Container Elevation */
+    /* Main Container */
     .block-container {
         position: relative;
         z-index: 1;
-        max-width: 1300px !important;
-        padding-top: 1.5rem !important;
+        max-width: 1280px !important;
+        padding-top: 1.2rem !important;
         padding-bottom: 3rem !important;
     }
 
-    /* Header Styling matching screenshot */
+    /* Exact Header from Screenshot */
     .brand-header {
         display: flex;
-        align-items: center;
-        gap: 16px;
-        margin-bottom: 24px;
+        align-items: flex-start;
+        gap: 14px;
+        margin-bottom: 22px;
+        padding-left: 4px;
     }
     .brand-leaf-icon {
-        font-size: 40px;
-        filter: drop-shadow(0 2px 6px rgba(45, 90, 70, 0.15));
+        font-size: 38px;
+        line-height: 1;
+        margin-top: 2px;
     }
     .brand-title {
-        font-size: 32px;
+        font-size: 26px;
         font-weight: 700;
-        color: #1F3D2B;
+        color: #1F3F2D;
         margin: 0;
-        letter-spacing: -0.5px;
-        font-family: 'Space Grotesk', sans-serif;
+        letter-spacing: -0.2px;
+        font-family: 'Space Mono', monospace;
     }
     .brand-subtitle {
-        font-size: 15px;
-        color: #43765A;
+        font-size: 13.5px;
+        color: #3C674E;
         margin-top: 4px;
         margin-bottom: 0;
-        font-weight: 500;
+        font-weight: 400;
+        font-family: 'Space Mono', monospace;
+        letter-spacing: -0.2px;
     }
 
-    /* Pure White Cards with Light Borders */
+    /* Pure White Cards matching Screenshot */
     .white-card {
         background: #FFFFFF !important;
-        border: 1px solid #D5E8DC !important;
-        border-radius: 16px;
-        padding: 24px;
-        box-shadow: 0 4px 18px rgba(35, 75, 50, 0.04) !important;
-        margin-bottom: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.8) !important;
+        border-radius: 16px !important;
+        padding: 22px 24px !important;
+        box-shadow: 0 4px 20px rgba(30, 60, 40, 0.05) !important;
+        margin-bottom: 18px;
     }
 
     .card-label {
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 700;
-        color: #4C8264;
+        color: #4C7B5F;
         text-transform: uppercase;
-        letter-spacing: 1.2px;
+        letter-spacing: 1.4px;
         margin-bottom: 14px;
         display: block;
+        font-family: 'Space Mono', monospace;
     }
 
-    /* Light Dropzone area */
+    /* Dropzone area matching Screenshot */
     .dropzone-box {
-        border: 2px dashed #A6D0B7;
-        border-radius: 12px;
-        background: #F7FCF9;
-        padding: 36px 20px;
+        border: 1.5px dashed #7EA88F !important;
+        border-radius: 12px !important;
+        background: transparent !important;
+        padding: 38px 20px !important;
         text-align: center;
-        color: #386B4E;
-        font-size: 15px;
-        font-weight: 500;
-        transition: all 0.2s ease;
+        color: #37634A;
+        font-size: 14px;
+        font-weight: 400;
+        font-family: 'Space Mono', monospace;
         margin-bottom: 16px;
     }
-    .dropzone-box:hover {
-        border-color: #4C976C;
-        background: #EFF8F2;
-    }
 
-    /* Light Console terminal box */
+    /* Console terminal box matching Screenshot */
     .console-box {
-        background: #F7FCF9;
-        border: 1px solid #D4E8DC;
-        border-radius: 12px;
-        padding: 16px 20px;
-        min-height: 230px;
-        max-height: 280px;
+        background: #EDF5EE !important;
+        border: 1px solid #CADECB !important;
+        border-radius: 12px !important;
+        padding: 18px 20px !important;
+        min-height: 220px;
+        max-height: 270px;
         overflow-y: auto;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 13.5px;
-        color: #26553B;
-        line-height: 1.6;
+        font-family: 'Space Mono', 'JetBrains Mono', monospace !important;
+        font-size: 13px !important;
+        color: #436E55 !important;
+        line-height: 1.6 !important;
     }
 
-    /* Vibrant Light Emerald Buttons (No Dark Buttons) */
+    /* Dark Forest Green Button matching Screenshot */
     .stButton>button {
-        background-color: #387B54 !important;
+        background-color: #2D6044 !important;
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 10px !important;
         font-weight: 600 !important;
         font-size: 14px !important;
+        font-family: 'Space Mono', monospace !important;
         padding: 10px 22px !important;
-        box-shadow: 0 2px 8px rgba(56, 123, 84, 0.22) !important;
+        box-shadow: 0 2px 8px rgba(45, 96, 68, 0.25) !important;
         transition: all 0.15s ease-in-out !important;
     }
     .stButton>button:hover {
-        background-color: #2D6B47 !important;
+        background-color: #244F37 !important;
         transform: translateY(-1px) !important;
-        box-shadow: 0 4px 12px rgba(56, 123, 84, 0.3) !important;
+    }
+
+    /* Style Streamlit File Uploader to look like the Screenshot Dropzone */
+    [data-testid="stFileUploader"] section {
+        border: 1.5px dashed #7EA88F !important;
+        border-radius: 12px !important;
+        background: transparent !important;
+        padding: 14px 10px !important;
+    }
+    [data-testid="stFileUploader"] section:hover {
+        border-color: #2D6044 !important;
+        background: rgba(255, 255, 255, 0.4) !important;
+    }
+    [data-testid="stFileUploader"] small {
+        font-family: 'Space Mono', monospace !important;
+        color: #48725B !important;
     }
 
     /* Metric Cards - Light & Clean */
@@ -474,6 +483,8 @@ if "prediction_cache" not in st.session_state:
     st.session_state.prediction_cache = {}
 if "custom_inspect_images" not in st.session_state:
     st.session_state.custom_inspect_images = []
+if "console_logs" not in st.session_state:
+    st.session_state.console_logs = ["Waiting for an image..."]
 
 
 def get_or_compute_prediction(img_path: str) -> Dict[str, Any]:
@@ -626,17 +637,17 @@ card_col1, card_col2 = st.columns(2)
 with card_col1:
     st.markdown("""
     <div class="white-card">
-        <span class="card-label">ADD IMAGE / ZIP DATASET</span>
+        <span class="card-label">ADD IMAGE</span>
     </div>
     """, unsafe_allow_html=True)
     
     uploaded_file = st.file_uploader(
-        "Click or drop a product photo or .zip archive here",
+        "Click or drop a product photo here",
         type=["zip", "png", "jpg", "jpeg", "bmp", "tiff", "webp"],
         label_visibility="collapsed"
     )
     
-    check_btn = st.button("Check image / Inspect Zip", use_container_width=True)
+    check_btn = st.button("Check image", use_container_width=True)
     
     if check_btn:
         if uploaded_file is not None:
@@ -792,7 +803,12 @@ with card_col1:
                 st.rerun()
 
 with card_col2:
-    console_text = "<br>".join(st.session_state.console_logs[-8:])
+    real_logs = [log for log in st.session_state.console_logs if log != "Waiting for an image..."]
+    if not real_logs:
+        console_text = "Waiting for an image..."
+    else:
+        console_text = "<br>".join(real_logs[-8:])
+        
     st.markdown(f"""
     <div class="white-card">
         <span class="card-label">CONSOLE</span>
