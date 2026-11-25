@@ -36,6 +36,7 @@ from core.vlm_explainer import VLMExplainer
 from core.distribution_shift import DistributionShiftDetector, AuditLogger
 from core.dataset_loader import scan_images, is_ground_truth_good, PerformanceEvaluator
 from core.visualizer import create_heatmap_overlay, create_scan_overlay
+from core.image_encoder import img_to_base64
 
 # Set Page Config
 st.set_page_config(
@@ -469,12 +470,51 @@ if "is_running" not in st.session_state:
     st.session_state.is_running = False
 if "normal_fit_done" not in st.session_state:
     st.session_state.normal_fit_done = False
-if "console_logs" not in st.session_state:
-    st.session_state.console_logs = [
-        "Prometheus-X industrial inspection engine online.",
-        "Models: WideResNet-50 (Stage 1) + DINOv2 (Stage 2).",
-        "Waiting for an image..."
-    ]
+if "prediction_cache" not in st.session_state:
+    st.session_state.prediction_cache = {}
+if "custom_inspect_images" not in st.session_state:
+    st.session_state.custom_inspect_images = []
+
+
+def get_or_compute_prediction(img_path: str) -> Dict[str, Any]:
+    """Retrieves cached prediction or computes once with lightning-fast retrieval."""
+    if img_path in st.session_state.prediction_cache:
+        return st.session_state.prediction_cache[img_path]
+        
+    pil_img = Image.open(img_path).convert("RGB")
+    s1_res = st.session_state.stage1_model.predict(pil_img)
+    s2_res = None
+    exp = None
+    if s1_res["is_flagged"]:
+        s2_res = st.session_state.stage2_model.verify(pil_img)
+        exp = st.session_state.vlm_explainer.explain(
+            pil_img, s1_res["heatmap"], s1_res["raw_score"], s1_res["severity"],
+            s2_res["verdict"], s2_res["verifier_score"]
+        )
+        
+    s1_overlay, s1_bboxes = create_heatmap_overlay(pil_img, s1_res["heatmap"], alpha=0.45)
+    if s2_res is not None:
+        s2_overlay, _ = create_heatmap_overlay(pil_img, s2_res["verifier_heatmap"], alpha=0.45)
+    else:
+        s2_overlay = np.ones((pil_img.height, pil_img.width, 3), dtype=np.uint8) * 248
+        
+    scan_img = create_scan_overlay(pil_img, scan_pct=0.55, is_flagged=s1_res["is_flagged"])
+    thumb_b64 = img_to_base64(pil_img)
+    
+    result = {
+        "pil_img": pil_img,
+        "s1_res": s1_res,
+        "s2_res": s2_res,
+        "explanation": exp,
+        "s1_overlay": s1_overlay,
+        "s2_overlay": s2_overlay,
+        "scan_img": scan_img,
+        "thumb_b64": thumb_b64,
+        "is_flagged": s1_res["is_flagged"],
+        "severity": s1_res["severity"]
+    }
+    st.session_state.prediction_cache[img_path] = result
+    return result
 
 
 # ==========================================
@@ -807,193 +847,176 @@ with tab1:
         st.info("👈 Please fit models using normal training images in the sidebar first.")
     else:
         # Control Buttons
-        col_ctrl1, col_ctrl2, col_ctrl3, col_ctrl4 = st.columns([1.5, 1.5, 1.5, 3.5])
+        col_ctrl1, col_ctrl2, col_ctrl3, col_ctrl4 = st.columns([2, 1.5, 1.5, 2.5])
         with col_ctrl1:
-            if st.button("▶ Start Stream", use_container_width=True, type="primary"):
-                st.session_state.is_running = True
+            run_anim_btn = st.button("⚡ Play Full Animation of All Images", use_container_width=True, type="primary")
         with col_ctrl2:
-            if st.button("⏸ Pause Stream", use_container_width=True):
-                st.session_state.is_running = False
-        with col_ctrl3:
-            if st.button("⏭ Next Item", use_container_width=True):
+            next_btn = st.button("⏭ Next Item", use_container_width=True)
+            if next_btn:
                 st.session_state.conveyor_index = (st.session_state.conveyor_index + 1) % len(inspection_images)
+        with col_ctrl3:
+            prev_btn = st.button("⏮ Prev Item", use_container_width=True)
+            if prev_btn:
+                st.session_state.conveyor_index = (st.session_state.conveyor_index - 1) % len(inspection_images)
         with col_ctrl4:
             if st.button("🔄 Reset Inspection Counters", use_container_width=True):
                 st.session_state.evaluator.reset()
                 st.session_state.review_queue = []
                 st.session_state.processed_results = []
                 st.session_state.conveyor_index = 0
+                st.session_state.prediction_cache = {}
                 st.rerun()
 
-        # Operational Counters Row
-        metrics = st.session_state.evaluator.get_metrics()
-        c1, c2, c3, c4, c5, c6 = st.columns(6)
+        # Operational Counters Row Placeholder
+        counters_slot = st.empty()
         
-        passed_count = sum(1 for r in st.session_state.processed_results if not r["stage1_flagged"])
-        flagged_count = sum(1 for r in st.session_state.processed_results if r["stage1_flagged"])
+        def render_counters():
+            metrics = st.session_state.evaluator.get_metrics()
+            passed_count = sum(1 for r in st.session_state.processed_results if not r["stage1_flagged"])
+            flagged_count = sum(1 for r in st.session_state.processed_results if r["stage1_flagged"])
+            
+            with counters_slot.container():
+                c1, c2, c3, c4, c5, c6 = st.columns(6)
+                with c1:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value">{len(st.session_state.processed_results)}</div><div class="metric-label">Total Inspected</div></div>', unsafe_allow_html=True)
+                with c2:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#1A6937;">{passed_count}</div><div class="metric-label">Passed (Nominal)</div></div>', unsafe_allow_html=True)
+                with c3:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#BF5E00;">{flagged_count}</div><div class="metric-label">Flagged to Stage 2</div></div>', unsafe_allow_html=True)
+                with c4:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#B8201D;">{metrics["defects_caught"]}</div><div class="metric-label">Defects Caught (TP)</div></div>', unsafe_allow_html=True)
+                with c5:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#9C5700;">{metrics["false_alarms"]}</div><div class="metric-label">False Alarms (FP)</div></div>', unsafe_allow_html=True)
+                with c6:
+                    st.markdown(f'<div class="metric-card"><div class="metric-value" style="color:#1765CC;">{metrics["accuracy"]}%</div><div class="metric-label">Ground-Truth Acc</div></div>', unsafe_allow_html=True)
 
-        with c1:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value">{len(st.session_state.processed_results)}</div>
-                <div class="metric-label">Total Inspected</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with c2:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value" style="color:#137333;">{passed_count}</div>
-                <div class="metric-label">Passed (Nominal)</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with c3:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value" style="color:#D96800;">{flagged_count}</div>
-                <div class="metric-label">Flagged to Stage 2</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with c4:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value" style="color:#C5221F;">{metrics['defects_caught']}</div>
-                <div class="metric-label">Defects Caught (TP)</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with c5:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value" style="color:#B06000;">{metrics['false_alarms']}</div>
-                <div class="metric-label">False Alarms (FP)</div>
-            </div>
-            """, unsafe_allow_html=True)
-        with c6:
-            st.markdown(f"""
-            <div class="metric-card">
-                <div class="metric-value" style="color:#1A73E8;">{metrics['accuracy']}%</div>
-                <div class="metric-label">Ground-Truth Acc</div>
-            </div>
-            """, unsafe_allow_html=True)
-
+        render_counters()
         st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
 
-        # Active Item Processing
-        curr_idx = st.session_state.conveyor_index % len(inspection_images)
-        current_img_path = inspection_images[curr_idx]
-        current_pil = Image.open(current_img_path).convert("RGB")
-        current_fname = Path(current_img_path).name
+        # Inspection Station Display Container
+        station_slot = st.empty()
 
-        # Inference: Stage 1
-        res_s1 = st.session_state.stage1_model.predict(current_pil)
-        is_flagged = res_s1["is_flagged"]
-        
-        # Inference: Stage 2 (if flagged)
-        res_s2 = None
-        explanation = None
-        if is_flagged:
-            res_s2 = st.session_state.stage2_model.verify(current_pil)
-            explanation = st.session_state.vlm_explainer.explain(
-                pil_image=current_pil,
-                heatmap_norm=res_s1["heatmap"],
-                stage1_score=res_s1["raw_score"],
-                stage1_severity=res_s1["severity"],
-                stage2_verdict=res_s2["verdict"],
-                stage2_score=res_s2["verifier_score"]
-            )
+        def render_station(idx: int):
+            img_path = inspection_images[idx]
+            fname = Path(img_path).name
+            pred = get_or_compute_prediction(img_path)
             
-            # Add to review queue if not already queued
-            already_queued = any(item["image_name"] == current_fname for item in st.session_state.review_queue)
-            if not already_queued:
-                st.session_state.review_queue.append({
-                    "image_name": current_fname,
-                    "image_path": current_img_path,
-                    "pil_image": current_pil,
-                    "stage1_res": res_s1,
-                    "stage2_res": res_s2,
-                    "explanation": explanation,
-                    "priority": res_s2["priority"],
-                    "timestamp": time.strftime("%H:%M:%S")
+            # Queue to review if flagged
+            if pred["is_flagged"]:
+                already_queued = any(item["image_name"] == fname for item in st.session_state.review_queue)
+                if not already_queued:
+                    st.session_state.review_queue.append({
+                        "image_name": fname,
+                        "image_path": img_path,
+                        "pil_image": pred["pil_img"],
+                        "stage1_res": pred["s1_res"],
+                        "stage2_res": pred["s2_res"],
+                        "explanation": pred["explanation"],
+                        "priority": pred["s2_res"]["priority"] if pred["s2_res"] else 2,
+                        "timestamp": time.strftime("%H:%M:%S")
+                    })
+                    st.session_state.review_queue.sort(key=lambda x: x["priority"])
+                    
+            # Record in processed results
+            already_processed = any(r["image_name"] == fname for r in st.session_state.processed_results)
+            if not already_processed:
+                st.session_state.evaluator.record_prediction(img_path, pred["is_flagged"])
+                st.session_state.processed_results.append({
+                    "image_name": fname,
+                    "image_path": img_path,
+                    "stage1_score": pred["s1_res"]["raw_score"],
+                    "stage1_severity": pred["s1_res"]["severity"],
+                    "stage1_flagged": pred["is_flagged"],
+                    "stage2_verdict": pred["s2_res"]["verdict"] if pred["s2_res"] else "N/A (Passed S1)",
+                    "stage2_score": pred["s2_res"]["verifier_score"] if pred["s2_res"] else 0.0,
+                    "ground_truth": is_ground_truth_good(img_path)
                 })
-                # Sort by priority: Confirmed (1) -> Uncertain (2) -> Cleared (3)
-                st.session_state.review_queue.sort(key=lambda x: x["priority"])
 
-        # Record in history if newly processed
-        already_processed = any(r["image_name"] == current_fname for r in st.session_state.processed_results)
-        if not already_processed:
-            st.session_state.evaluator.record_prediction(
-                image_path=current_img_path,
-                is_anomaly_predicted=is_flagged
-            )
-            st.session_state.processed_results.append({
-                "image_name": current_fname,
-                "image_path": current_img_path,
-                "stage1_score": res_s1["raw_score"],
-                "stage1_severity": res_s1["severity"],
-                "stage1_flagged": is_flagged,
-                "stage2_verdict": res_s2["verdict"] if res_s2 else "N/A (Passed S1)",
-                "stage2_score": res_s2["verifier_score"] if res_s2 else 0.0,
-                "ground_truth": is_ground_truth_good(current_img_path)
-            })
+            with station_slot.container():
+                st.markdown(f"**Inspection Station — Item {idx + 1} of {len(inspection_images)}:** `{fname}`")
+                v1, v2, v3 = st.columns(3)
+                with v1:
+                    st.markdown("##### 📷 Live Conveyor Scan")
+                    st.image(pred["scan_img"], use_container_width=True)
+                    if pred["is_flagged"]:
+                        st.markdown('<span class="badge-flagged">⚠️ FLAGGED &rarr; Sent to Stage 2</span>', unsafe_allow_html=True)
+                    else:
+                        st.markdown('<span class="badge-pass">✅ PASS — Nominal Specimen</span>', unsafe_allow_html=True)
+                        
+                with v2:
+                    st.markdown("##### ⚡ Stage 1 (WideResNet-50)")
+                    st.image(pred["s1_overlay"], use_container_width=True)
+                    sev = pred["s1_res"]["severity"]
+                    sev_color = "#B8201D" if sev == "Critical" else ("#BF5E00" if sev == "Moderate" else ("#9C5700" if sev == "Minor" else "#1A6937"))
+                    st.markdown(
+                        f"**Score:** `{pred['s1_res']['raw_score']:.4f}` (Thresh: `{pred['s1_res']['threshold']:.3f}`)<br>"
+                        f"**Severity:** <span style='color:{sev_color}; font-weight:700;'>{sev}</span><br>"
+                        f"**Defect Area:** `{pred['s1_res']['defect_area_pct']}%`",
+                        unsafe_allow_html=True
+                    )
+                    
+                with v3:
+                    st.markdown("##### 🔬 Stage 2 (DINOv2 High-Res)")
+                    if pred["s2_res"] is not None:
+                        st.image(pred["s2_overlay"], use_container_width=True)
+                        v_code = pred["s2_res"]["verdict_code"]
+                        b_cls = "badge-confirmed" if v_code == "CONFIRMED" else ("badge-uncertain" if v_code == "UNCERTAIN" else "badge-cleared")
+                        st.markdown(
+                            f"**Verifier Score:** `{pred['s2_res']['verifier_score']:.4f}` (Thresh: `{pred['s2_res']['verifier_threshold']:.3f}`)<br>"
+                            f"**Verdict:** <span class='{b_cls}'>{pred['s2_res']['verdict']}</span>",
+                            unsafe_allow_html=True
+                        )
+                        if pred.get("explanation"):
+                            st.caption(f"💡 *{pred['explanation']['explanation']}*")
+                    else:
+                        blank = np.ones((224, 224, 3), dtype=np.uint8) * 248
+                        st.image(blank, use_container_width=True)
+                        st.info("Item passed Stage 1 with high confidence. Stage 2 verification bypassed for line speed.")
 
-        # Display Inspection Station
-        st.markdown(f"**Inspection Station — Item {curr_idx + 1} of {len(inspection_images)}:** `{current_fname}`")
-        
-        # Tri-view or dual-view display
-        v_col1, v_col2, v_col3 = st.columns(3)
-        
-        # View 1: Conveyor Camera with Scan Line & Bounding Boxes
-        with v_col1:
-            st.markdown("##### 📷 Live Conveyor Scan")
-            scan_img = create_scan_overlay(current_pil, scan_pct=0.55, is_flagged=is_flagged)
-            st.image(scan_img, use_container_width=True)
-            
-            if is_flagged:
-                st.markdown('<span class="badge-flagged">⚠️ FLAGGED &rarr; Sent to Stage 2</span>', unsafe_allow_html=True)
-            else:
-                st.markdown('<span class="badge-pass">✅ PASS — Nominal Specimen</span>', unsafe_allow_html=True)
-                
-        # View 2: Stage 1 WideResNet-50 Localization & Severity
-        with v_col2:
-            st.markdown("##### ⚡ Stage 1 (WideResNet-50)")
-            s1_overlay, s1_bboxes = create_heatmap_overlay(current_pil, res_s1["heatmap"], alpha=0.45)
-            st.image(s1_overlay, use_container_width=True)
-            
-            sev = res_s1["severity"]
-            sev_color = "#C5221F" if sev == "Critical" else ("#D96800" if sev == "Moderate" else ("#B06000" if sev == "Minor" else "#137333"))
-            st.markdown(
-                f"**Score:** `{res_s1['raw_score']:.4f}` (Thresh: `{res_s1['threshold']:.3f}`)<br>"
-                f"**Severity:** <span style='color:{sev_color}; font-weight:700;'>{sev}</span><br>"
-                f"**Defect Area:** `{res_s1['defect_area_pct']}%`",
-                unsafe_allow_html=True
-            )
-
-        # View 3: Stage 2 DINOv2 High-Resolution Verifier
-        with v_col3:
-            st.markdown("##### 🔬 Stage 2 (DINOv2 High-Res)")
-            if res_s2 is not None:
-                s2_overlay, _ = create_heatmap_overlay(current_pil, res_s2["verifier_heatmap"], alpha=0.45)
-                st.image(s2_overlay, use_container_width=True)
-                
-                v_code = res_s2["verdict_code"]
-                badge_class = "badge-confirmed" if v_code == "CONFIRMED" else ("badge-uncertain" if v_code == "UNCERTAIN" else "badge-cleared")
-                
-                st.markdown(
-                    f"**Verifier Score:** `{res_s2['verifier_score']:.4f}` (Thresh: `{res_s2['verifier_threshold']:.3f}`)<br>"
-                    f"**Verdict:** <span class='{badge_class}'>{res_s2['verdict']}</span>",
-                    unsafe_allow_html=True
-                )
-                if explanation:
-                    st.caption(f"💡 *{explanation['explanation']}*")
-            else:
-                blank = np.ones((224, 224, 3), dtype=np.uint8) * 245
-                st.image(blank, use_container_width=True)
-                st.info("Item passed Stage 1 with high confidence. Stage 2 verification bypassed for line speed.")
-
-        # Stream Loop Handling
-        if st.session_state.is_running:
-            time.sleep(conveyor_speed)
-            st.session_state.conveyor_index = (st.session_state.conveyor_index + 1) % len(inspection_images)
+        # If User Clicked "Play Full Animation of All Images"
+        if run_anim_btn:
+            progress_bar = st.progress(0.0)
+            status_text = st.empty()
+            for i, p in enumerate(inspection_images):
+                progress_bar.progress((i + 1) / len(inspection_images))
+                status_text.caption(f"Scanning item {i + 1} of {len(inspection_images)}: `{Path(p).name}`...")
+                render_station(i)
+                render_counters()
+                time.sleep(conveyor_speed)
+            status_text.empty()
+            progress_bar.empty()
+            st.session_state.conveyor_index = len(inspection_images) - 1
             st.rerun()
+        else:
+            curr_idx = st.session_state.conveyor_index % len(inspection_images)
+            render_station(curr_idx)
+            render_counters()
+
+        # Conveyor Filmstrip of All Images
+        st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
+        st.markdown(f"##### 📦 Conveyor Filmstrip — All {len(inspection_images)} Images from Dataset / Zip")
+        
+        filmstrip_items = []
+        for i, p in enumerate(inspection_images):
+            pred = get_or_compute_prediction(p)
+            f_name = Path(p).name
+            is_active = (i == (st.session_state.conveyor_index % len(inspection_images)))
+            active_border = "border: 2px solid #387B54;" if is_active else "border: 1px solid #D5E8DC;"
+            badge_html = '<span style="color:#1A6937; font-weight:700; font-size:11px;">PASS</span>' if not pred["is_flagged"] else '<span style="color:#BF5E00; font-weight:700; font-size:11px;">FLAGGED</span>'
+            
+            filmstrip_items.append(f"""
+            <div style="flex:0 0 120px; background:#FFFFFF; {active_border} border-radius:10px; padding:8px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.03);">
+                <img src="{pred['thumb_b64']}" style="width:100%; height:80px; object-fit:contain; border-radius:6px; margin-bottom:6px;">
+                <div style="font-size:10.5px; font-weight:600; color:#214432; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="{f_name}">{f_name}</div>
+                <div style="margin-top:2px;">{badge_html}</div>
+            </div>
+            """)
+            
+        st.markdown(f"""
+        <div style="display:flex; gap:12px; overflow-x:auto; padding:12px 6px; background:#F7FCF9; border:1px solid #D8EADC; border-radius:12px;">
+            {''.join(filmstrip_items)}
+        </div>
+        """, unsafe_allow_html=True)
 
 
 # ==========================================
