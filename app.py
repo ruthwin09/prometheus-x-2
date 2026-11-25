@@ -1,9 +1,10 @@
 """
 PROMETHEUS-X Prototype 1: Open-Set Industrial Anomaly Detection
-Multi-Stage Pipeline:
-- Stage 1: Stream & Distribution-Shift Detector (DINOv2 Feature Drift / Cosine Dissimilarity)
-- Stage 2: Open-Set Anomaly Detection & Pixel Localization (Anomalib PatchCore + ResNet18)
-- Stage 3: Visual Defect Reasoning, Severity & False-Positive Review (Edge Visual Inspection Reasoning)
+Styled with the "GMU ERP glass" design theme (https://github.com/neonjava/ui-designs)
+- Soft, light glassmorphism
+- Warm cream background with faint blush/gold wallpaper
+- Maroon (#8c4a4e) and Gold (#c6a258) brand accents
+- Floating island topbar, big figures, and falling leaves canvas
 """
 
 import os
@@ -14,7 +15,7 @@ import shutil
 from pathlib import Path
 from typing import Dict, List, Tuple, Any, Optional
 
-# Configure temporary cache for matplotlib on Windows
+# Set temporary cache for matplotlib on Windows
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "prometheus_x_matplotlib")
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
@@ -46,14 +47,9 @@ STATE = PrometheusXState()
 # STAGE 1: Stream & Distribution-Shift Telemetry
 # ==========================================
 def compute_distribution_shift(train_features: Optional[np.ndarray], test_features: Optional[np.ndarray]) -> Dict[str, Any]:
-    """
-    Stage 1 Telemetry: Estimates feature distribution drift using cosine similarity
-    and statistical divergence between reference normal samples and the test batch.
-    """
     if train_features is None or test_features is None or len(test_features) == 0:
-        return {"drift_score": 0.0, "status": "Normal Stability", "color": "green"}
+        return {"drift_score": 0.0, "status": "Nominal Baseline Stability", "color": "#4e8a6a"}
     
-    # Cosine distance metric for distribution shift
     mean_train = np.mean(train_features, axis=0, keepdims=True)
     mean_test = np.mean(test_features, axis=0, keepdims=True)
     
@@ -63,14 +59,14 @@ def compute_distribution_shift(train_features: Optional[np.ndarray], test_featur
     drift = float(np.clip(1.0 - sim, 0.0, 1.0))
     
     if drift > 0.35:
-        status = "High Distribution Drift (Environment Shift Detected)"
-        color = "red"
+        status = "High Distribution Drift (Process Shift Detected)"
+        color = "#b0605a"
     elif drift > 0.15:
         status = "Moderate Drift (Lighting / Process Variation)"
-        color = "orange"
+        color = "#c6a258"
     else:
         status = "Nominal Baseline Stability"
-        color = "green"
+        color = "#4e8a6a"
         
     return {"drift_score": round(drift * 100, 2), "status": status, "color": color}
 
@@ -84,19 +80,13 @@ def analyze_defect_reasoning(
     anomaly_score: float,
     threshold: float = 0.5
 ) -> Dict[str, Any]:
-    """
-    Stage 3: Multi-modal defect reasoning evaluating morphology, localized intensity,
-    false-positive mitigation, and severity tiering.
-    """
     h, w = anomaly_map_norm.shape
     total_pixels = h * w
     
-    # Defect mask above local threshold
     defect_mask = (anomaly_map_norm >= 0.5).astype(np.uint8) * 255
     defect_pixels = int(np.sum(defect_mask > 0))
     defect_area_pct = round((defect_pixels / total_pixels) * 100, 2)
     
-    # Calibrated confidence calculation
     if anomaly_score >= threshold:
         confidence = min(99.9, 50.0 + (anomaly_score - threshold) / (1.0 - threshold + 1e-6) * 50.0)
         prediction = "Defect"
@@ -106,24 +96,20 @@ def analyze_defect_reasoning(
         
     confidence = round(float(confidence), 1)
 
-    # Detect contours for bounding boxes and morphology
     contours, _ = cv2.findContours(defect_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     
     bboxes = []
     aspect_ratios = []
     for cnt in contours:
         area = cv2.contourArea(cnt)
-        if area > 10:  # Filter minor noise
+        if area > 10:
             x, y, bw, bh = cv2.boundingRect(cnt)
             bboxes.append((x, y, bw, bh))
             aspect_ratios.append(max(bw, bh) / (min(bw, bh) + 1e-4))
             
-    # Defect Morphology & Classification Reasoning
     morphology = "Uniform Surface"
     if prediction == "Defect":
         max_aspect = max(aspect_ratios) if aspect_ratios else 1.0
-        
-        # Check image color in defect region for oil stain vs metallic gouge
         roi_mask = defect_mask > 0
         if np.any(roi_mask):
             mean_b = np.mean(image_bgr[:, :, 0][roi_mask])
@@ -133,33 +119,31 @@ def analyze_defect_reasoning(
             is_brownish = False
 
         if is_brownish:
-            morphology = "Organic / Hydrocarbon Contamination (Oil Stain)"
+            morphology = "Hydrocarbon Contamination (Oil Stain)"
         elif max_aspect > 2.8:
-            morphology = "Linear Surface Abrasion (Scratch / Fissure)"
+            morphology = "Linear Surface Abrasion (Scratch)"
         elif defect_area_pct > 4.5:
-            morphology = "Perimeter Fracture / Structural Edge Chip"
+            morphology = "Perimeter Fracture (Edge Chip)"
         else:
-            morphology = "Localized Surface Indentation / Gouge"
+            morphology = "Localized Surface Indentation (Gouge)"
 
-    # Severity Tier Determination
     if prediction == "Normal":
         severity = "Tier 0: Normal / Nominal"
-        severity_class = "normal"
+        severity_badge = "ok"
         action = "Release to production batch"
     elif defect_area_pct < 1.0 and anomaly_score < 0.65:
-        severity = "Tier 1: Minor Blemish (Low Severity)"
-        severity_class = "low"
-        action = "Accept with monitoring; non-critical cosmetic irregularity"
+        severity = "Tier 1: Minor Blemish"
+        severity_badge = "warning"
+        action = "Accept with monitoring; non-critical cosmetic variance"
     elif defect_area_pct < 4.0 or anomaly_score < 0.85:
-        severity = "Tier 2: Functional Defect (Medium Severity)"
-        severity_class = "medium"
+        severity = "Tier 2: Functional Defect"
+        severity_badge = "danger"
         action = "Quarantine component; mechanical inspection required"
     else:
-        severity = "Tier 3: Critical Structural Defect (High Severity)"
-        severity_class = "critical"
+        severity = "Tier 3: Critical Structural Defect"
+        severity_badge = "danger"
         action = "Immediate automated reject; potential tooling failure trigger"
 
-    # False-positive verification (check if defect is merely lighting glare)
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
     is_false_positive_risk = False
     if prediction == "Defect" and defect_pixels > 0:
@@ -172,7 +156,7 @@ def analyze_defect_reasoning(
         "confidence": confidence,
         "defect_area_pct": defect_area_pct,
         "severity": severity,
-        "severity_class": severity_class,
+        "severity_badge": severity_badge,
         "morphology": morphology,
         "action": action,
         "bboxes": bboxes,
@@ -187,32 +171,25 @@ def generate_visualizations(
     bboxes: List[Tuple[int, int, int, int]],
     severity: str
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Generates:
-    1. Jet anomaly heatmap overlay.
-    2. Bounding box defect localization.
-    """
     h, w = orig_rgb.shape[:2]
-    
-    # Resize anomaly map to original dimensions
     anomaly_resized = cv2.resize(anomaly_map, (w, h), interpolation=cv2.INTER_LINEAR)
     norm_map = (np.clip(anomaly_resized, 0, 1) * 255).astype(np.uint8)
     
-    # 1. Jet Colormap overlay
+    # Jet Colormap overlay
     heatmap = cv2.applyColorMap(norm_map, cv2.COLORMAP_JET)
     heatmap_rgb = cv2.cvtColor(heatmap, cv2.COLOR_BGR2RGB)
     overlay = cv2.addWeighted(orig_rgb, 0.55, heatmap_rgb, 0.45, 0)
     
-    # 2. Red Bounding Box Localization
+    # Red Bounding Box Localization
     annotated = orig_rgb.copy()
-    box_color = (255, 30, 30) if "Critical" in severity or "Tier 2" in severity else (255, 140, 0)
+    box_color = (176, 96, 90) if "Critical" in severity or "Tier 2" in severity else (198, 162, 88)
     
     for (x, y, bw, bh) in bboxes:
         cv2.rectangle(annotated, (x, y), (x + bw, y + bh), box_color, 2)
         cv2.putText(
             annotated,
             f"DEFECT [{x},{y}]",
-            (x, max(12, y - 5)),
+            (x, max(14, y - 5)),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.4,
             box_color,
@@ -227,14 +204,12 @@ def generate_visualizations(
 # Gradio Backend Routines
 # ==========================================
 def extract_dataset(zip_file_obj) -> Tuple[str, str]:
-    """Extract uploaded zip or load default sample dataset."""
     extract_dir = os.path.join(tempfile.gettempdir(), "prometheus_x_dataset")
     if os.path.exists(extract_dir):
         shutil.rmtree(extract_dir)
     os.makedirs(extract_dir, exist_ok=True)
 
     if zip_file_obj is None:
-        # Fallback to local sample dataset
         local_zip = "sample_washer_dataset.zip"
         if not os.path.exists(local_zip):
             return "", "Error: No dataset zip provided and sample_washer_dataset.zip not found."
@@ -246,10 +221,8 @@ def extract_dataset(zip_file_obj) -> Tuple[str, str]:
         with zipfile.ZipFile(zip_path, "r") as zf:
             zf.extractall(extract_dir)
             
-        # Detect directory structure
         candidate = extract_dir
         if not os.path.exists(os.path.join(candidate, "train", "good")):
-            # Check if nested inside a single folder
             subdirs = [d for d in os.listdir(extract_dir) if os.path.isdir(os.path.join(extract_dir, d))]
             if subdirs and os.path.exists(os.path.join(extract_dir, subdirs[0], "train", "good")):
                 candidate = os.path.join(extract_dir, subdirs[0])
@@ -269,11 +242,11 @@ def extract_dataset(zip_file_obj) -> Tuple[str, str]:
         STATE.train_good_count = len(good_files)
 
         msg = (
-            f"Dataset extracted successfully!\n"
-            f"- Train Normal Samples: {len(good_files)} images\n"
-            f"- Test Normal Samples: {n_tg} images\n"
-            f"- Test Defect Samples: {n_td} images\n"
-            f"Ready for Stage 2 Training (PatchCore resnet18)."
+            f"Dataset loaded & verified:\n"
+            f"• Train Normal: {len(good_files)} reference parts\n"
+            f"• Test Normal: {n_tg} parts\n"
+            f"• Test Defect: {n_td} parts\n"
+            f"Ready for PatchCore normal training."
         )
         return candidate, msg
     except Exception as e:
@@ -281,29 +254,25 @@ def extract_dataset(zip_file_obj) -> Tuple[str, str]:
 
 
 def train_patchcore_model(progress=gr.Progress()) -> str:
-    """Train Patchcore model strictly on train/good samples."""
     if not STATE.dataset_root or not os.path.exists(STATE.dataset_root):
-        return "Error: Please upload or load a dataset first."
+        return "Please upload or load a dataset first."
 
     train_good_dir = os.path.join(STATE.dataset_root, "train", "good")
     if not os.path.exists(train_good_dir) or len(os.listdir(train_good_dir)) == 0:
-        return "Error: 'train/good' directory is empty or missing."
+        return "'train/good' directory is empty or missing."
 
-    progress(0.1, desc="Initializing Anomalib PatchCore (backbone: resnet18)...")
+    progress(0.1, desc="Initializing PatchCore (ResNet18)...")
     
-    # Configure Patchcore with coreset_sampling_ratio=0.1
     model = Patchcore(
         backbone="resnet18",
         coreset_sampling_ratio=0.1,
         num_neighbors=9,
     )
 
-    # Configure Folder datamodule strictly for training on train/good
-    # We pass normal_test_dir and abnormal_dir if available so the evaluation loop can calibrate
     test_good = "test/good" if os.path.exists(os.path.join(STATE.dataset_root, "test", "good")) else None
     test_defect = "test/defect" if os.path.exists(os.path.join(STATE.dataset_root, "test", "defect")) else None
 
-    progress(0.3, desc="Configuring Industrial Data Module (num_workers=0)...")
+    progress(0.3, desc="Configuring Data Module...")
     datamodule = Folder(
         name="industrial_part",
         root=STATE.dataset_root,
@@ -315,7 +284,7 @@ def train_patchcore_model(progress=gr.Progress()) -> str:
         num_workers=0,
     )
 
-    progress(0.5, desc="Building Memory Bank and CoreSet Sampling on CPU...")
+    progress(0.5, desc="Building Memory Bank on CPU...")
     engine = Engine(
         accelerator="cpu",
         devices=1,
@@ -329,19 +298,17 @@ def train_patchcore_model(progress=gr.Progress()) -> str:
         STATE.is_trained = True
 
         return (
-            f"Model successfully trained and indexed!\n"
-            f"- Architecture: PatchCore (ResNet18 Backbone)\n"
-            f"- Coreset Sampling Ratio: 10%\n"
-            f"- Normal Reference Embeddings: Generated from {STATE.train_good_count} normal parts\n"
-            f"- Memory footprint: Optimized for 8 GB RAM CPU execution\n"
-            f"You can now run Batch Test Evaluation or Single Image Inspection."
+            f"PatchCore model indexed successfully.\n"
+            f"• Backbone: ResNet18 (PyTorch CPU)\n"
+            f"• Normal Coreset Memory: 10% sampled from {STATE.train_good_count} normal parts\n"
+            f"• Execution: Edge CPU Ready\n"
+            f"You may now proceed to Batch Test Results or Single Inspection."
         )
     except Exception as e:
-        return f"Training failed with error: {str(e)}"
+        return f"Training failed: {str(e)}"
 
 
 def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dropdown, str]:
-    """Run Stage 1-3 inference across all test samples and build telemetry table."""
     if not STATE.is_trained or STATE.trained_model is None:
         return [], gr.Dropdown(choices=[]), "Error: Train the model first."
 
@@ -362,9 +329,8 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
     if not all_test_paths:
         return [], gr.Dropdown(choices=[]), "No test images found in test/good or test/defect."
 
-    progress(0.1, desc="Running PatchCore Inference & Anomaly Heatmap Generation...")
+    progress(0.1, desc="Running Open-Set Anomaly Detection & Reasoning...")
 
-    # Folder datamodule for evaluation
     eval_datamodule = Folder(
         name="eval_parts",
         root=STATE.dataset_root,
@@ -383,7 +349,6 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
     dropdown_choices = []
 
     for batch in predictions:
-        # anomalib outputs batches of results
         batch_paths = batch.image_path if isinstance(batch.image_path, list) else [batch.image_path]
         batch_scores = batch.pred_score.cpu().numpy() if hasattr(batch.pred_score, "cpu") else batch.pred_score
         batch_maps = batch.anomaly_map.cpu().numpy() if hasattr(batch.anomaly_map, "cpu") else batch.anomaly_map
@@ -396,23 +361,18 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
             score = float(batch_scores[i])
             amap = batch_maps[i]
             
-            # Read original image for reasoning and visualization
             img_bgr = cv2.imread(str(img_path))
             if img_bgr is None:
                 continue
             img_rgb = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
 
-            # Stage 3 reasoning analysis
-            # Normalize anomaly map to [0, 1]
             amap_norm = (amap - amap.min()) / (amap.max() - amap.min() + 1e-8)
             reasoning = analyze_defect_reasoning(img_bgr, amap_norm, score, threshold=STATE.threshold)
 
-            # Generate visualization overlays
             overlay, annotated = generate_visualizations(
                 img_rgb, amap_norm, reasoning["bboxes"], reasoning["severity"]
             )
 
-            # Cache results for deep inspection
             STATE.batch_results[fname] = {
                 "path": str(img_path),
                 "original": img_rgb,
@@ -434,39 +394,66 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
             ])
             dropdown_choices.append(fname)
 
-    summary_msg = f"Inference complete on {len(dropdown_choices)} test images. Detailed metrics updated in table."
+    summary_msg = f"Inference completed on {len(dropdown_choices)} parts. Select any part below for deep inspection."
     return table_rows, gr.Dropdown(choices=dropdown_choices, value=dropdown_choices[0] if dropdown_choices else None), summary_msg
 
 
 def inspect_single_test_item(selected_filename: str) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], str]:
-    """Display side-by-side inspection for selected item from batch."""
     if not selected_filename or selected_filename not in STATE.batch_results:
-        return None, None, None, "Select a valid image from the batch results."
+        return None, None, None, "Select an item to view diagnostics."
 
     item = STATE.batch_results[selected_filename]
     r = item["reasoning"]
 
-    telemetry_md = f"""
-### 🔬 Component Diagnostic Telemetry: `{selected_filename}`
-- **Ground Truth**: `{item['gt_label']}` | **Model Verdict**: **{r['prediction']}**
-- **Calibrated Confidence**: **{r['confidence']}%**
-- **Defect Area Coverage**: **{r['defect_area_pct']}%**
-- **Severity Classification**: **{r['severity']}**
-- **Defected Regions Count**: `{r['num_defect_regions']}`
-- **Morphology / Pathology**: `{r['morphology']}`
-- **Automated Production Action**: `{r['action']}`
-- **False Positive Flag**: `{'⚠️ Suspected Lighting/Glare' if r['false_positive_flag'] else 'Clean Localized Discontinuity'}`
+    badge_class = "tag ok" if r["prediction"] == "Normal" else "tag danger"
+    fp_text = "⚠️ Suspected Glare" if r["false_positive_flag"] else "Verified Discontinuity"
+
+    telemetry_html = f"""
+<div class="glass" style="padding: 1.5rem; margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.8rem; margin-bottom: 1rem;">
+        <div>
+            <span style="font-size: 0.9rem; color: var(--text-2); font-weight: 600;">COMPONENT SPECIMEN</span>
+            <h3 style="margin: 0; color: var(--maroon); font-size: 1.35rem; font-weight: 700;">{selected_filename}</h3>
+        </div>
+        <div>
+            <span class="{badge_class}" style="font-size: 0.95rem; padding: 0.35rem 1rem;">{r['prediction']}</span>
+        </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="stat">
+            <small>CONFIDENCE</small>
+            <b>{r['confidence']}%</b>
+        </div>
+        <div class="stat">
+            <small>DEFECT AREA</small>
+            <b>{r['defect_area_pct']}%</b>
+        </div>
+        <div class="stat">
+            <small>REGIONS</small>
+            <b>{r['num_defect_regions']}</b>
+        </div>
+        <div class="stat">
+            <small>GROUND TRUTH</small>
+            <b style="font-size: 1.2rem; color: var(--text-2);">{item['gt_label']}</b>
+        </div>
+    </div>
+    <div style="background: var(--surface-2); border-radius: var(--r-md); padding: 1rem; border: 1px solid var(--border);">
+        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Severity:</b> <span style="color: var(--maroon);">{r['severity']}</span></p>
+        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Morphology:</b> {r['morphology']}</p>
+        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Action:</b> {r['action']}</p>
+        <p style="margin: 0; color: var(--text-2); font-size: 0.875rem;"><b>False-Positive Review:</b> {fp_text}</p>
+    </div>
+</div>
 """
-    return item["original"], item["heatmap_overlay"], item["annotated"], telemetry_md
+    return item["original"], item["heatmap_overlay"], item["annotated"], telemetry_html
 
 
 def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], str]:
-    """Inspect any arbitrary uploaded image using the trained model."""
     if not STATE.is_trained or STATE.trained_model is None:
-        return None, None, None, "Error: Train the model before inspecting external images."
+        return None, None, None, "<div class='glass' style='padding: 1rem; color: var(--danger);'>Train the model first before ad-hoc inspection.</div>"
 
     if input_img is None:
-        return None, None, None, "Please upload or provide an image."
+        return None, None, None, ""
 
     temp_img_dir = os.path.join(tempfile.gettempdir(), "prometheus_x_single_test")
     if os.path.exists(temp_img_dir):
@@ -474,12 +461,10 @@ def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray],
     os.makedirs(os.path.join(temp_img_dir, "test", "defect"), exist_ok=True)
     os.makedirs(os.path.join(temp_img_dir, "train", "good"), exist_ok=True)
 
-    # Copy one normal training image to satisfy folder datamodule requirements
     train_good = os.path.join(STATE.dataset_root, "train", "good")
     sample_train = os.listdir(train_good)[0]
     shutil.copy(os.path.join(train_good, sample_train), os.path.join(temp_img_dir, "train", "good", sample_train))
 
-    # Save target image
     target_path = os.path.join(temp_img_dir, "test", "defect", "target.png")
     Image.fromarray(input_img).save(target_path)
 
@@ -495,7 +480,7 @@ def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray],
 
     preds = STATE.engine.predict(model=STATE.trained_model, datamodule=single_datamodule)
     if not preds:
-        return None, None, None, "Inference produced no output."
+        return None, None, None, "No output."
 
     batch = preds[0]
     score = float(batch.pred_score[0].cpu().numpy() if hasattr(batch.pred_score, "cpu") else batch.pred_score[0])
@@ -506,108 +491,449 @@ def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray],
     reasoning = analyze_defect_reasoning(img_bgr, amap_norm, score, threshold=STATE.threshold)
     overlay, annotated = generate_visualizations(input_img, amap_norm, reasoning["bboxes"], reasoning["severity"])
 
-    telemetry = f"""
-### 🔬 Ad-Hoc Component Diagnostic Telemetry
-- **Model Verdict**: **{reasoning['prediction']}**
-- **Calibrated Confidence**: **{reasoning['confidence']}%**
-- **Anomaly Score**: `{round(score, 4)}` (Threshold: {STATE.threshold})
-- **Defect Area Coverage**: **{reasoning['defect_area_pct']}%**
-- **Severity Tier**: **{reasoning['severity']}**
-- **Defect Morphology**: `{reasoning['morphology']}`
-- **Automated Production Action**: `{reasoning['action']}`
+    badge_class = "tag ok" if reasoning["prediction"] == "Normal" else "tag danger"
+
+    telemetry_html = f"""
+<div class="glass" style="padding: 1.5rem; margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.8rem; margin-bottom: 1rem;">
+        <div>
+            <span style="font-size: 0.85rem; color: var(--text-2); font-weight: 600;">AD-HOC INSPECTION SPECIMEN</span>
+            <h3 style="margin: 0; color: var(--maroon); font-size: 1.35rem; font-weight: 700;">Live Part Verdict: {reasoning['prediction']}</h3>
+        </div>
+        <div>
+            <span class="{badge_class}" style="font-size: 0.95rem; padding: 0.35rem 1rem;">{reasoning['prediction']}</span>
+        </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+        <div class="stat">
+            <small>CONFIDENCE</small>
+            <b>{reasoning['confidence']}%</b>
+        </div>
+        <div class="stat">
+            <small>ANOMALY SCORE</small>
+            <b>{round(score, 3)}</b>
+        </div>
+        <div class="stat">
+            <small>DEFECT AREA</small>
+            <b>{reasoning['defect_area_pct']}%</b>
+        </div>
+    </div>
+    <div style="background: var(--surface-2); border-radius: var(--r-md); padding: 1rem; border: 1px solid var(--border);">
+        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Severity:</b> <span style="color: var(--maroon);">{reasoning['severity']}</span></p>
+        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Morphology:</b> {reasoning['morphology']}</p>
+        <p style="margin: 0; color: var(--text);"><b>Action:</b> {reasoning['action']}</p>
+    </div>
+</div>
 """
-    return input_img, overlay, annotated, telemetry
+    return input_img, overlay, annotated, telemetry_html
 
 
 # ==========================================
-# Gradio UI Definition
+# GMU ERP Glass CSS & HTML Theme Injection
 # ==========================================
-custom_css = """
-body { background-color: #0c1017; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-.gradio-container { max-width: 1280px !important; margin: auto; }
-.header-box { background: linear-gradient(135deg, #161b22 0%, #0d1117 100%); border: 1px solid #30363d; border-radius: 8px; padding: 20px; margin-bottom: 15px; }
-.stage-pill { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; margin-right: 8px; }
-.stage-1 { background-color: #1f6feb22; border: 1px solid #1f6feb; color: #58a6ff; }
-.stage-2 { background-color: #23863622; border: 1px solid #238636; color: #3fb950; }
-.stage-3 { background-color: #a371f722; border: 1px solid #a371f7; color: #bc8cff; }
+HEAD_INJECTION = """
+<style>
+/* GMU ERP Glass Design Tokens */
+:root {
+    --maroon:        #8c4a4e;
+    --maroon-tint:   #f5e9e6;
+    --maroon-line:   #ead6d2;
+    --gold:          #c6a258;
+    --gold-tint:     #f8f0dc;
+    --gold-line:     #ecdcb2;
+    --gold-grad:     linear-gradient(135deg, #fbf3dc 0%, #f1dfaa 100%);
+    --bg:            #f6f2ec;
+    --surface:       #fcfaf6;
+    --surface-2:     #f2ece4;
+    --surface-3:     #e8e0d5;
+    --hover:         #f8f4ee;
+    --border:        #e7dfd4;
+    --border-strong: #d9cfc2;
+    --text:          #564a44;
+    --text-2:        #85786f;
+    --text-3:        #aa9f96;
+    --on-gold:       #6a5226;
+    --ok:            #4e8a6a;
+    --ok-bg:         #e8f2ec;
+    --ok-line:       #cfe3d7;
+    --danger:        #b0605a;
+    --danger-bg:     #f8ebe8;
+    --danger-line:   #ecd2cd;
+    --r-xl:   1.75rem;
+    --r-lg:   1.25rem;
+    --r-md:   .85rem;
+    --r-pill: 999px;
+    --shadow:      0 1px 2px rgba(120, 95, 70, .05), 0 6px 20px -8px rgba(120, 95, 70, .14);
+    --shadow-lift: 0 2px 4px rgba(120, 95, 70, .05), 0 18px 40px -16px rgba(120, 95, 70, .28);
+    --ring:   0 0 0 .2rem rgba(198, 162, 88, .3);
+    --glass:        rgba(255, 251, 246, .78);
+    --glass-line:   rgba(255, 255, 255, .85);
+    --glass-edge:   rgba(160, 125, 100, .14);
+    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 2px rgba(120, 85, 60, .05), 0 12px 32px -14px rgba(120, 85, 60, .24);
+}
+
+body {
+    background: var(--bg) !important;
+    color: var(--text) !important;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
+}
+
+body::before {
+    content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+    background:
+        radial-gradient(55% 60% at 8% 12%, rgba(226, 186, 178, .55), transparent 70%),
+        radial-gradient(50% 55% at 92% 8%, rgba(238, 214, 160, .55), transparent 70%),
+        radial-gradient(60% 60% at 85% 95%, rgba(214, 170, 150, .42), transparent 70%),
+        radial-gradient(55% 50% at 15% 95%, rgba(240, 222, 180, .5), transparent 70%),
+        linear-gradient(160deg, #f8f1e8 0%, #f3e7dc 50%, #f6eee2 100%);
+}
+
+#leaves-canvas {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none; width: 100vw; height: 100vh;
+}
+
+.gradio-container {
+    max-width: 1200px !important;
+    margin: 0 auto !important;
+    background: transparent !important;
+}
+
+/* Floating Island Topbar */
+.island-topbar {
+    position: sticky; top: 0.75rem; z-index: 50;
+    display: flex; align-items: center; justify-content: space-between;
+    width: 100%; max-width: 1140px; margin: 0.75rem auto 1.5rem;
+    padding: 0.5rem 1rem; border-radius: var(--r-pill);
+    background: rgba(252, 250, 246, 0.88);
+    backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgba(217, 207, 194, 0.85);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 12px 32px -14px rgba(110, 70, 50, 0.25);
+}
+
+.brand-badge {
+    display: flex; align-items: center; gap: 0.65rem;
+}
+.brand-logo {
+    width: 2.3rem; height: 2.3rem; border-radius: 50%;
+    display: grid; place-items: center;
+    background: var(--maroon-tint); color: var(--maroon);
+    border: 1px solid var(--maroon-line); font: 700 1.15rem/1 serif;
+}
+.brand-title {
+    font-weight: 750; font-size: 1.05rem; color: var(--maroon); letter-spacing: -0.02em;
+}
+
+/* Glass Panels */
+.glass {
+    background: var(--glass) !important;
+    border: 1px solid var(--glass-line) !important;
+    border-bottom-color: var(--glass-edge) !important;
+    border-radius: var(--r-lg) !important;
+    box-shadow: var(--glass-shadow) !important;
+}
+
+/* Hero Section */
+.hero-box {
+    margin: 0.5rem 0 1.75rem;
+}
+.hero-greet {
+    font-size: 0.95rem; font-weight: 600; color: var(--text-2); letter-spacing: 0.05em; text-transform: uppercase; margin: 0;
+}
+.hero-title {
+    font-size: clamp(2.2rem, 1.2rem + 2.4vw, 3.4rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05;
+    color: var(--maroon); margin: 0.2rem 0 0.5rem;
+}
+.hero-sub {
+    font-size: 1.05rem; color: var(--text-2); margin: 0 0 1.25rem;
+}
+
+/* Big Figures / Stat Cards */
+.stats-row {
+    display: flex; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+}
+.stat {
+    display: flex; flex-direction: column; justify-content: center;
+    min-width: 9rem; padding: 0.85rem 1.25rem;
+    border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); box-shadow: var(--shadow);
+    transition: transform 0.2s var(--spring), border-color 0.2s;
+}
+.stat:hover {
+    transform: translateY(-2px); border-color: var(--gold-line);
+}
+.stat b {
+    font-size: 1.75rem; font-weight: 750; letter-spacing: -0.02em; color: var(--maroon); font-variant-numeric: tabular-nums;
+}
+.stat small {
+    font-size: 0.8rem; font-weight: 600; color: var(--text-2); letter-spacing: 0.02em;
+}
+
+/* Status Tags */
+.tag {
+    display: inline-block; padding: 0.2rem 0.75rem; border-radius: var(--r-pill);
+    font-size: 0.8rem; font-weight: 650; white-space: nowrap;
+}
+.tag.ok { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); }
+.tag.danger { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); }
+.tag.gold { color: var(--on-gold); background: var(--gold-tint); border: 1px solid var(--gold-line); }
+
+/* Gradio Component Overrides */
+.tabs {
+    background: transparent !important;
+}
+.tab-nav {
+    border-bottom: 1px solid var(--border) !important;
+    gap: 0.5rem !important;
+    margin-bottom: 1rem !important;
+}
+.tab-nav button {
+    border-radius: var(--r-pill) !important;
+    font-weight: 650 !important;
+    font-size: 0.95rem !important;
+    color: var(--text-2) !important;
+    border: 1px solid transparent !important;
+    padding: 0.45rem 1.15rem !important;
+    background: transparent !important;
+    transition: all 0.2s !important;
+}
+.tab-nav button.selected {
+    background: var(--maroon-tint) !important;
+    color: var(--maroon) !important;
+    border-color: var(--maroon-line) !important;
+}
+
+button.primary, .btn-primary {
+    background: var(--gold-grad) !important;
+    color: var(--on-gold) !important;
+    border: 1px solid var(--gold-line) !important;
+    border-radius: var(--r-pill) !important;
+    font-weight: 700 !important;
+    box-shadow: 0 1px 2px rgba(120, 95, 70, 0.1) !important;
+    transition: transform 0.15s, box-shadow 0.15s !important;
+}
+button.primary:hover, .btn-primary:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: var(--shadow-lift) !important;
+}
+button.secondary, .btn-secondary {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: var(--r-pill) !important;
+    font-weight: 650 !important;
+}
+
+input, textarea, select {
+    background: var(--surface) !important;
+    border: 1px solid var(--border-strong) !important;
+    border-radius: var(--r-md) !important;
+    color: var(--text) !important;
+}
+input:focus, textarea:focus, select:focus {
+    border-color: var(--gold) !important;
+    box-shadow: var(--ring) !important;
+}
+
+/* Dataframe Styling */
+table {
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    border-radius: var(--r-lg) !important;
+    overflow: hidden !important;
+    border: 1px solid var(--border) !important;
+    background: var(--surface) !important;
+}
+th {
+    background: var(--surface-2) !important;
+    color: var(--text-2) !important;
+    font-weight: 700 !important;
+    border-bottom: 1px solid var(--border) !important;
+}
+td {
+    border-bottom: 1px solid var(--border) !important;
+    color: var(--text) !important;
+}
+tr:hover td {
+    background: var(--hover) !important;
+}
+</style>
+
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+    let canvas = document.getElementById('leaves-canvas');
+    if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.id = 'leaves-canvas';
+        document.body.prepend(canvas);
+    }
+    const ctx = canvas.getContext('2d');
+    let width = canvas.width = window.innerWidth;
+    let height = canvas.height = window.innerHeight;
+
+    window.addEventListener('resize', () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    });
+
+    const colors = [
+        'rgba(140, 74, 78, 0.22)',
+        'rgba(198, 162, 88, 0.25)',
+        'rgba(226, 186, 178, 0.3)',
+        'rgba(240, 222, 180, 0.25)'
+    ];
+
+    const leaves = Array.from({ length: 18 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        size: Math.random() * 8 + 6,
+        speedY: Math.random() * 0.7 + 0.3,
+        speedX: Math.random() * 0.5 - 0.25,
+        rotation: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.02,
+        color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+
+    function draw() {
+        ctx.clearRect(0, 0, width, height);
+        for (let l of leaves) {
+            ctx.save();
+            ctx.translate(l.x, l.y);
+            ctx.rotate(l.rotation);
+            ctx.fillStyle = l.color;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, l.size, l.size * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            l.y += l.speedY;
+            l.x += Math.sin(l.y * 0.01) * 0.5 + l.speedX;
+            l.rotation += l.rotSpeed;
+
+            if (l.y > height + 20) {
+                l.y = -20;
+                l.x = Math.random() * width;
+            }
+            if (l.x > width + 20) l.x = -20;
+            if (l.x < -20) l.x = width + 20;
+        }
+        requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+});
+</script>
 """
+
+HEADER_HTML = """
+<!-- Topbar & Hero UI Header -->
+<div class="island-topbar">
+    <div class="brand-badge">
+        <div class="brand-logo">PX</div>
+        <span class="brand-title">PROMETHEUS-X</span>
+    </div>
+    <div style="display: flex; gap: 0.6rem; align-items: center;">
+        <span class="tag gold">Stage 1: DINOv2 Stream</span>
+        <span class="tag ok">Stage 2: PatchCore (ResNet18)</span>
+        <span class="tag gold">Stage 3: Edge Reasoning</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-2); font-weight: 600;">
+        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok);"></span>
+        <span>Online • CPU Ready</span>
+    </div>
+</div>
+
+<div class="hero-box">
+    <p class="hero-greet">Industrial Vision Laboratory</p>
+    <h1 class="hero-title">PROMETHEUS-X</h1>
+    <p class="hero-sub">Open-Set Metallic Anomaly Detection & Sub-Pixel Visual Defect Reasoning</p>
+    <div class="stats-row">
+        <div class="stat">
+            <small>MODEL BACKBONE</small>
+            <b style="font-size: 1.35rem;">ResNet18</b>
+        </div>
+        <div class="stat">
+            <small>CORESET RATIO</small>
+            <b>10%</b>
+        </div>
+        <div class="stat">
+            <small>TARGET HARDWARE</small>
+            <b style="font-size: 1.35rem;">8 GB CPU</b>
+        </div>
+        <div class="stat">
+            <small>DETECTION MODE</small>
+            <b style="font-size: 1.35rem;">Open-Set</b>
+        </div>
+    </div>
+</div>
+"""
+
 
 def create_ui():
-    with gr.Blocks(title="PROMETHEUS-X Prototype 1: Open-Set Industrial Anomaly Detection", css=custom_css) as demo:
-        with gr.Column(elem_classes=["header-box"]):
-            gr.Markdown(
-                """
-                # 🛡️ PROMETHEUS-X (Prototype 1)
-                ### Open-Set Industrial Anomaly Detection & Visual Defect Reasoning
-                <div style="margin-top: 10px;">
-                    <span class="stage-pill stage-1">Stage 1: DINOv2 Stream & Distribution-Shift Check</span>
-                    <span class="stage-pill stage-2">Stage 2: PatchCore (ResNet18) Anomaly Detection & Heatmap</span>
-                    <span class="stage-pill stage-3">Stage 3: Edge Visual Reasoning & Defect Severity Telemetry</span>
-                </div>
-                """
-            )
+    with gr.Blocks(title="PROMETHEUS-X: Open-Set Industrial Anomaly Detection", head=HEAD_INJECTION) as demo:
+        gr.HTML(HEADER_HTML)
 
         with gr.Tabs():
             # TAB 1: Dataset & Training
-            with gr.Tab("📁 1. Dataset Setup & Training"):
-                gr.Markdown("### Step 1: Upload Dataset Archive or Load Built-in Metallic Washer Dataset")
+            with gr.Tab("📁 Dataset & Model Setup"):
                 with gr.Row():
-                    with gr.Column(scale=1):
-                        zip_input = gr.File(label="Upload Dataset (.zip)", file_types=[".zip"])
+                    with gr.Column(scale=1, elem_classes=["glass"]):
+                        gr.Markdown("### 1. Dataset Selection")
+                        zip_input = gr.File(label="Upload Custom Dataset (.zip)", file_types=[".zip"])
                         with gr.Row():
-                            btn_extract = gr.Button("📦 Extract Uploaded Zip", variant="secondary")
-                            btn_default_sample = gr.Button("⚡ Load Default Sample Washer Dataset", variant="primary")
-                    with gr.Column(scale=1):
-                        dataset_status = gr.Textbox(label="Dataset Telemetry & Structure", lines=6, interactive=False)
+                            btn_extract = gr.Button("📦 Extract Archive", variant="secondary")
+                            btn_default_sample = gr.Button("⚡ Load Default Washer Dataset", variant="primary")
+                    with gr.Column(scale=1, elem_classes=["glass"]):
+                        gr.Markdown("### 2. Dataset Telemetry")
+                        dataset_status = gr.Textbox(label="Directory Structure & Inventory", lines=6, interactive=False)
 
-                gr.Markdown("---")
-                gr.Markdown("### Step 2: Train Strictly on `train/good/` (Open-Set Anomaly Detector)")
-                with gr.Row():
+                gr.Markdown("<br>")
+                with gr.Row(elem_classes=["glass"]):
                     with gr.Column(scale=1):
+                        gr.Markdown("### 3. Open-Set Training on `train/good/`")
+                        gr.Markdown("Trains PatchCore strictly on nominal samples. Zero defect images required.")
                         btn_train = gr.Button("🚀 Train PatchCore Model (CPU-Optimized)", variant="primary", size="lg")
                     with gr.Column(scale=1):
-                        train_status = gr.Textbox(label="Training Status & Memory Bank Index", lines=6, interactive=False)
+                        train_status = gr.Textbox(label="Memory Bank & Coreset Telemetry", lines=5, interactive=False)
 
-            # TAB 2: Batch Test Evaluation
-            with gr.Tab("📊 2. Batch Test Results"):
+            # TAB 2: Batch Test Results
+            with gr.Tab("📊 Batch Test Telemetry"):
                 with gr.Row():
-                    btn_run_batch = gr.Button("⚡ Run Stage 2 & 3 Anomaly Detection on Test Set", variant="primary", size="lg")
-                batch_status_text = gr.Markdown("Click the button above to run inference across all test samples.")
+                    btn_run_batch = gr.Button("⚡ Run Anomaly Detection on Test Set", variant="primary", size="lg")
+                batch_status_text = gr.Markdown("Click above to run inference across all test samples.")
 
                 results_table = gr.Dataframe(
                     headers=["Filename", "Ground Truth", "Prediction", "Confidence %", "Defect Area %", "Severity Tier", "Morphology Diagnosis"],
                     datatype=["str", "str", "str", "str", "str", "str", "str"],
                     interactive=False,
-                    label="Batch Evaluation Telemetry"
+                    label="Batch Prediction Table"
                 )
 
             # TAB 3: Deep Component Inspection
-            with gr.Tab("🔍 3. Side-by-Side Defect Inspection"):
-                gr.Markdown("### Inspect Component with Jet Anomaly Heatmap and Bounding Box Localization")
+            with gr.Tab("🔍 Deep Component Inspection"):
+                gr.Markdown("### Side-by-Side Diagnostic Inspection (Original, Heatmap, Bounding Box)")
                 with gr.Row():
-                    test_item_selector = gr.Dropdown(label="Select Component from Test Batch", choices=[], interactive=True)
-                    btn_inspect = gr.Button("🔎 Inspect Selected Component", variant="secondary")
+                    test_item_selector = gr.Dropdown(label="Select Component Specimen", choices=[], interactive=True)
+                    btn_inspect = gr.Button("🔎 Inspect Specimen", variant="secondary")
 
                 with gr.Row():
                     view_orig = gr.Image(label="1. Original Part", interactive=False)
                     view_heat = gr.Image(label="2. Jet Anomaly Heatmap", interactive=False)
-                    view_box = gr.Image(label="3. Red Bounding Box Localization", interactive=False)
+                    view_box = gr.Image(label="3. Localized Red Bounding Box", interactive=False)
 
-                telemetry_view = gr.Markdown("Select an image to inspect telemetry.")
+                telemetry_view = gr.HTML("<div class='glass' style='padding: 1rem;'>Select a component to view diagnostics.</div>")
 
-            # TAB 4: Live Ad-Hoc Part Inspector
-            with gr.Tab("🧪 4. Live Single Part Inspector"):
-                gr.Markdown("### Upload or drop any individual component image for instant ad-hoc analysis")
+            # TAB 4: Live Single Part Inspector
+            with gr.Tab("🧪 Live Part Inspector"):
+                gr.Markdown("### Drop or upload an arbitrary component image for instant ad-hoc diagnostics")
                 with gr.Row():
-                    adhoc_input = gr.Image(label="Input Part Image", type="numpy")
-                    btn_adhoc_run = gr.Button("⚡ Run Anomaly Diagnostics", variant="primary")
+                    adhoc_input = gr.Image(label="Upload Industrial Specimen", type="numpy")
+                    btn_adhoc_run = gr.Button("⚡ Run Single Part Analysis", variant="primary")
 
                 with gr.Row():
                     adhoc_view_orig = gr.Image(label="Original", interactive=False)
                     adhoc_view_heat = gr.Image(label="Jet Heatmap", interactive=False)
                     adhoc_view_box = gr.Image(label="Localized Defect", interactive=False)
 
-                adhoc_telemetry = gr.Markdown("Upload an image and run diagnostics to view telemetry.")
+                adhoc_telemetry = gr.HTML("<div class='glass' style='padding: 1rem;'>Awaiting specimen for inference.</div>")
 
         # Event Handlers
         btn_extract.click(
@@ -657,5 +983,5 @@ def create_ui():
 
 if __name__ == "__main__":
     demo = create_ui()
-    print("Launching PROMETHEUS-X on http://127.0.0.1:7860 ...")
+    print("Launching PROMETHEUS-X with GMU ERP Glass theme on http://127.0.0.1:7860 ...")
     demo.launch(server_name="127.0.0.1", server_port=7860, share=False)
