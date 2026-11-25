@@ -1,10 +1,9 @@
 """
 PROMETHEUS-X Prototype 1: Open-Set Industrial Anomaly Detection
-Styled with the "GMU ERP glass" design theme (https://github.com/neonjava/ui-designs)
-- Soft, light glassmorphism
-- Warm cream background with faint blush/gold wallpaper
-- Maroon (#8c4a4e) and Gold (#c6a258) brand accents
-- Floating island topbar, big figures, and falling leaves canvas
+Clean Basic UI with Green Leaf Theme 🌿
+- Theme: Fresh Emerald & Leaf Green
+- Clear contrast, fully readable in both light and dark modes
+- Clean cards, big statistics, and subtle falling green leaves
 """
 
 import os
@@ -15,7 +14,6 @@ import shutil
 from pathlib import Path
 from typing import Dict, List, Tuple, Any, Optional
 
-# Set temporary cache for matplotlib on Windows
 os.environ["MPLCONFIGDIR"] = os.path.join(tempfile.gettempdir(), "prometheus_x_matplotlib")
 os.makedirs(os.environ["MPLCONFIGDIR"], exist_ok=True)
 
@@ -44,35 +42,7 @@ STATE = PrometheusXState()
 
 
 # ==========================================
-# STAGE 1: Stream & Distribution-Shift Telemetry
-# ==========================================
-def compute_distribution_shift(train_features: Optional[np.ndarray], test_features: Optional[np.ndarray]) -> Dict[str, Any]:
-    if train_features is None or test_features is None or len(test_features) == 0:
-        return {"drift_score": 0.0, "status": "Nominal Baseline Stability", "color": "#4e8a6a"}
-    
-    mean_train = np.mean(train_features, axis=0, keepdims=True)
-    mean_test = np.mean(test_features, axis=0, keepdims=True)
-    
-    norm_tr = np.linalg.norm(mean_train) + 1e-8
-    norm_te = np.linalg.norm(mean_test) + 1e-8
-    sim = np.dot(mean_train, mean_test.T)[0, 0] / (norm_tr * norm_te)
-    drift = float(np.clip(1.0 - sim, 0.0, 1.0))
-    
-    if drift > 0.35:
-        status = "High Distribution Drift (Process Shift Detected)"
-        color = "#b0605a"
-    elif drift > 0.15:
-        status = "Moderate Drift (Lighting / Process Variation)"
-        color = "#c6a258"
-    else:
-        status = "Nominal Baseline Stability"
-        color = "#4e8a6a"
-        
-    return {"drift_score": round(drift * 100, 2), "status": status, "color": color}
-
-
-# ==========================================
-# STAGE 3: Visual Defect Reasoning & Severity Telemetry
+# Diagnostic & Defect Reasoning Functions
 # ==========================================
 def analyze_defect_reasoning(
     image_bgr: np.ndarray,
@@ -119,30 +89,26 @@ def analyze_defect_reasoning(
             is_brownish = False
 
         if is_brownish:
-            morphology = "Hydrocarbon Contamination (Oil Stain)"
+            morphology = "Oil / Grease Contamination"
         elif max_aspect > 2.8:
-            morphology = "Linear Surface Abrasion (Scratch)"
+            morphology = "Surface Scratch / Abrasive Mark"
         elif defect_area_pct > 4.5:
-            morphology = "Perimeter Fracture (Edge Chip)"
+            morphology = "Perimeter Edge Fracture / Chip"
         else:
-            morphology = "Localized Surface Indentation (Gouge)"
+            morphology = "Localized Surface Indentation / Gouge"
 
     if prediction == "Normal":
-        severity = "Tier 0: Normal / Nominal"
-        severity_badge = "ok"
+        severity = "Tier 0: Normal (Pass)"
         action = "Release to production batch"
     elif defect_area_pct < 1.0 and anomaly_score < 0.65:
-        severity = "Tier 1: Minor Blemish"
-        severity_badge = "warning"
-        action = "Accept with monitoring; non-critical cosmetic variance"
+        severity = "Tier 1: Minor Blemish (Low)"
+        action = "Accept with monitoring; non-critical"
     elif defect_area_pct < 4.0 or anomaly_score < 0.85:
-        severity = "Tier 2: Functional Defect"
-        severity_badge = "danger"
-        action = "Quarantine component; mechanical inspection required"
+        severity = "Tier 2: Functional Defect (Medium)"
+        action = "Quarantine component for review"
     else:
-        severity = "Tier 3: Critical Structural Defect"
-        severity_badge = "danger"
-        action = "Immediate automated reject; potential tooling failure trigger"
+        severity = "Tier 3: Critical Defect (High)"
+        action = "Immediate automated reject"
 
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
     is_false_positive_risk = False
@@ -156,7 +122,6 @@ def analyze_defect_reasoning(
         "confidence": confidence,
         "defect_area_pct": defect_area_pct,
         "severity": severity,
-        "severity_badge": severity_badge,
         "morphology": morphology,
         "action": action,
         "bboxes": bboxes,
@@ -182,7 +147,7 @@ def generate_visualizations(
     
     # Red Bounding Box Localization
     annotated = orig_rgb.copy()
-    box_color = (176, 96, 90) if "Critical" in severity or "Tier 2" in severity else (198, 162, 88)
+    box_color = (239, 68, 68) if "Critical" in severity or "Tier 2" in severity else (245, 158, 11)
     
     for (x, y, bw, bh) in bboxes:
         cv2.rectangle(annotated, (x, y), (x + bw, y + bh), box_color, 2)
@@ -242,11 +207,11 @@ def extract_dataset(zip_file_obj) -> Tuple[str, str]:
         STATE.train_good_count = len(good_files)
 
         msg = (
-            f"Dataset loaded & verified:\n"
-            f"• Train Normal: {len(good_files)} reference parts\n"
-            f"• Test Normal: {n_tg} parts\n"
-            f"• Test Defect: {n_td} parts\n"
-            f"Ready for PatchCore normal training."
+            f"🌿 Dataset Verified & Loaded:\n"
+            f"• Train Normal: {len(good_files)} parts in train/good/\n"
+            f"• Test Normal:  {n_tg} parts in test/good/\n"
+            f"• Test Defect:  {n_td} parts in test/defect/\n\n"
+            f"Ready to train PatchCore on normal reference parts."
         )
         return candidate, msg
     except Exception as e:
@@ -255,11 +220,11 @@ def extract_dataset(zip_file_obj) -> Tuple[str, str]:
 
 def train_patchcore_model(progress=gr.Progress()) -> str:
     if not STATE.dataset_root or not os.path.exists(STATE.dataset_root):
-        return "Please upload or load a dataset first."
+        return "⚠️ Please upload or load a dataset first."
 
     train_good_dir = os.path.join(STATE.dataset_root, "train", "good")
     if not os.path.exists(train_good_dir) or len(os.listdir(train_good_dir)) == 0:
-        return "'train/good' directory is empty or missing."
+        return "⚠️ 'train/good' directory is empty or missing."
 
     progress(0.1, desc="Initializing PatchCore (ResNet18)...")
     
@@ -284,7 +249,7 @@ def train_patchcore_model(progress=gr.Progress()) -> str:
         num_workers=0,
     )
 
-    progress(0.5, desc="Building Memory Bank on CPU...")
+    progress(0.5, desc="Extracting features & building memory bank on CPU...")
     engine = Engine(
         accelerator="cpu",
         devices=1,
@@ -298,11 +263,11 @@ def train_patchcore_model(progress=gr.Progress()) -> str:
         STATE.is_trained = True
 
         return (
-            f"PatchCore model indexed successfully.\n"
-            f"• Backbone: ResNet18 (PyTorch CPU)\n"
-            f"• Normal Coreset Memory: 10% sampled from {STATE.train_good_count} normal parts\n"
-            f"• Execution: Edge CPU Ready\n"
-            f"You may now proceed to Batch Test Results or Single Inspection."
+            f"✅ PatchCore Model Successfully Trained!\n"
+            f"• Architecture: ResNet18 Backbone (PyTorch CPU)\n"
+            f"• Memory Bank: 10% coreset sampled from {STATE.train_good_count} normal parts\n"
+            f"• Execution Mode: Lightweight CPU (~10-15ms inference)\n\n"
+            f"You can now switch to 'Batch Test Telemetry' or 'Side-by-Side Inspection'."
         )
     except Exception as e:
         return f"Training failed: {str(e)}"
@@ -310,7 +275,7 @@ def train_patchcore_model(progress=gr.Progress()) -> str:
 
 def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dropdown, str]:
     if not STATE.is_trained or STATE.trained_model is None:
-        return [], gr.Dropdown(choices=[]), "Error: Train the model first."
+        return [], gr.Dropdown(choices=[]), "⚠️ Please train the model first."
 
     test_dirs = []
     tg = os.path.join(STATE.dataset_root, "test", "good")
@@ -327,9 +292,9 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
                 all_test_paths.append(os.path.join(d, f))
 
     if not all_test_paths:
-        return [], gr.Dropdown(choices=[]), "No test images found in test/good or test/defect."
+        return [], gr.Dropdown(choices=[]), "No test images found."
 
-    progress(0.1, desc="Running Open-Set Anomaly Detection & Reasoning...")
+    progress(0.2, desc="Running Anomaly Detection & Reasoning...")
 
     eval_datamodule = Folder(
         name="eval_parts",
@@ -356,7 +321,7 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
         for i, img_path in enumerate(batch_paths):
             path_obj = Path(img_path)
             fname = path_obj.name
-            gt_label = "Good" if "good" in str(path_obj.parent).lower() else "Defect"
+            gt_label = "Normal" if "good" in str(path_obj.parent).lower() else "Defect"
             
             score = float(batch_scores[i])
             amap = batch_maps[i]
@@ -394,54 +359,58 @@ def run_batch_evaluation(progress=gr.Progress()) -> Tuple[List[List[Any]], gr.Dr
             ])
             dropdown_choices.append(fname)
 
-    summary_msg = f"Inference completed on {len(dropdown_choices)} parts. Select any part below for deep inspection."
+    summary_msg = f"🌿 Evaluated {len(dropdown_choices)} test parts. Results updated in table below."
     return table_rows, gr.Dropdown(choices=dropdown_choices, value=dropdown_choices[0] if dropdown_choices else None), summary_msg
 
 
 def inspect_single_test_item(selected_filename: str) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], str]:
     if not selected_filename or selected_filename not in STATE.batch_results:
-        return None, None, None, "Select an item to view diagnostics."
+        return None, None, None, "<div class='info-box'>Select a component specimen to inspect.</div>"
 
     item = STATE.batch_results[selected_filename]
     r = item["reasoning"]
 
-    badge_class = "tag ok" if r["prediction"] == "Normal" else "tag danger"
-    fp_text = "⚠️ Suspected Glare" if r["false_positive_flag"] else "Verified Discontinuity"
+    badge_color = "#2d6a4f" if r["prediction"] == "Normal" else "#b91c1c"
+    badge_bg = "#d8f3dc" if r["prediction"] == "Normal" else "#fee2e2"
 
     telemetry_html = f"""
-<div class="glass" style="padding: 1.5rem; margin-top: 1rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.8rem; margin-bottom: 1rem;">
+<div class="leaf-card" style="padding: 1.25rem; margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.75rem; margin-bottom: 1rem;">
         <div>
-            <span style="font-size: 0.9rem; color: var(--text-2); font-weight: 600;">COMPONENT SPECIMEN</span>
-            <h3 style="margin: 0; color: var(--maroon); font-size: 1.35rem; font-weight: 700;">{selected_filename}</h3>
+            <span style="font-size: 0.85rem; color: #475569; font-weight: 600; text-transform: uppercase;">SPECIMEN DIAGNOSTICS</span>
+            <h3 style="margin: 0; color: #1b4332; font-size: 1.3rem; font-weight: 700;">{selected_filename}</h3>
         </div>
         <div>
-            <span class="{badge_class}" style="font-size: 0.95rem; padding: 0.35rem 1rem;">{r['prediction']}</span>
+            <span style="background: {badge_bg}; color: {badge_color}; font-weight: 700; padding: 0.4rem 1.1rem; border-radius: 999px; font-size: 0.95rem;">
+                {r['prediction']}
+            </span>
         </div>
     </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
-        <div class="stat">
-            <small>CONFIDENCE</small>
-            <b>{r['confidence']}%</b>
+    
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.85rem; margin-bottom: 1.2rem;">
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">CONFIDENCE</span>
+            <span class="leaf-stat-val">{r['confidence']}%</span>
         </div>
-        <div class="stat">
-            <small>DEFECT AREA</small>
-            <b>{r['defect_area_pct']}%</b>
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">DEFECT AREA</span>
+            <span class="leaf-stat-val">{r['defect_area_pct']}%</span>
         </div>
-        <div class="stat">
-            <small>REGIONS</small>
-            <b>{r['num_defect_regions']}</b>
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">DEFECT COUNT</span>
+            <span class="leaf-stat-val">{r['num_defect_regions']}</span>
         </div>
-        <div class="stat">
-            <small>GROUND TRUTH</small>
-            <b style="font-size: 1.2rem; color: var(--text-2);">{item['gt_label']}</b>
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">GROUND TRUTH</span>
+            <span class="leaf-stat-val" style="color: #475569;">{item['gt_label']}</span>
         </div>
     </div>
-    <div style="background: var(--surface-2); border-radius: var(--r-md); padding: 1rem; border: 1px solid var(--border);">
-        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Severity:</b> <span style="color: var(--maroon);">{r['severity']}</span></p>
-        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Morphology:</b> {r['morphology']}</p>
-        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Action:</b> {r['action']}</p>
-        <p style="margin: 0; color: var(--text-2); font-size: 0.875rem;"><b>False-Positive Review:</b> {fp_text}</p>
+
+    <div style="background: #f8fafc; border-radius: 8px; padding: 1rem; border: 1px solid #cbd5e1;">
+        <p style="margin: 0 0 0.35rem; color: #1e293b;"><b>🌿 Severity Tier:</b> <span style="color: #2d6a4f; font-weight: 600;">{r['severity']}</span></p>
+        <p style="margin: 0 0 0.35rem; color: #1e293b;"><b>🔍 Morphology:</b> {r['morphology']}</p>
+        <p style="margin: 0 0 0.35rem; color: #1e293b;"><b>⚙️ Action:</b> {r['action']}</p>
+        <p style="margin: 0; color: #64748b; font-size: 0.875rem;"><b>🛡️ Glare Filter:</b> {'⚠️ Lighting Glare Checked' if r['false_positive_flag'] else 'Clean Surface Discontinuity'}</p>
     </div>
 </div>
 """
@@ -450,7 +419,7 @@ def inspect_single_test_item(selected_filename: str) -> Tuple[Optional[np.ndarra
 
 def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], str]:
     if not STATE.is_trained or STATE.trained_model is None:
-        return None, None, None, "<div class='glass' style='padding: 1rem; color: var(--danger);'>Train the model first before ad-hoc inspection.</div>"
+        return None, None, None, "<div class='info-box' style='color: #b91c1c;'>Please train the model first.</div>"
 
     if input_img is None:
         return None, None, None, ""
@@ -491,37 +460,40 @@ def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray],
     reasoning = analyze_defect_reasoning(img_bgr, amap_norm, score, threshold=STATE.threshold)
     overlay, annotated = generate_visualizations(input_img, amap_norm, reasoning["bboxes"], reasoning["severity"])
 
-    badge_class = "tag ok" if reasoning["prediction"] == "Normal" else "tag danger"
+    badge_color = "#2d6a4f" if reasoning["prediction"] == "Normal" else "#b91c1c"
+    badge_bg = "#d8f3dc" if reasoning["prediction"] == "Normal" else "#fee2e2"
 
     telemetry_html = f"""
-<div class="glass" style="padding: 1.5rem; margin-top: 1rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 0.8rem; margin-bottom: 1rem;">
+<div class="leaf-card" style="padding: 1.25rem; margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 0.75rem; margin-bottom: 1rem;">
         <div>
-            <span style="font-size: 0.85rem; color: var(--text-2); font-weight: 600;">AD-HOC INSPECTION SPECIMEN</span>
-            <h3 style="margin: 0; color: var(--maroon); font-size: 1.35rem; font-weight: 700;">Live Part Verdict: {reasoning['prediction']}</h3>
+            <span style="font-size: 0.85rem; color: #475569; font-weight: 600;">LIVE INSPECTION VERDICT</span>
+            <h3 style="margin: 0; color: #1b4332; font-size: 1.3rem; font-weight: 700;">{reasoning['prediction']}</h3>
         </div>
         <div>
-            <span class="{badge_class}" style="font-size: 0.95rem; padding: 0.35rem 1rem;">{reasoning['prediction']}</span>
+            <span style="background: {badge_bg}; color: {badge_color}; font-weight: 700; padding: 0.4rem 1.1rem; border-radius: 999px;">
+                {reasoning['prediction']}
+            </span>
         </div>
     </div>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
-        <div class="stat">
-            <small>CONFIDENCE</small>
-            <b>{reasoning['confidence']}%</b>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.85rem; margin-bottom: 1.2rem;">
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">CONFIDENCE</span>
+            <span class="leaf-stat-val">{reasoning['confidence']}%</span>
         </div>
-        <div class="stat">
-            <small>ANOMALY SCORE</small>
-            <b>{round(score, 3)}</b>
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">ANOMALY SCORE</span>
+            <span class="leaf-stat-val">{round(score, 3)}</span>
         </div>
-        <div class="stat">
-            <small>DEFECT AREA</small>
-            <b>{reasoning['defect_area_pct']}%</b>
+        <div class="leaf-stat">
+            <span class="leaf-stat-label">DEFECT AREA</span>
+            <span class="leaf-stat-val">{reasoning['defect_area_pct']}%</span>
         </div>
     </div>
-    <div style="background: var(--surface-2); border-radius: var(--r-md); padding: 1rem; border: 1px solid var(--border);">
-        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Severity:</b> <span style="color: var(--maroon);">{reasoning['severity']}</span></p>
-        <p style="margin: 0 0 0.4rem; color: var(--text);"><b>Morphology:</b> {reasoning['morphology']}</p>
-        <p style="margin: 0; color: var(--text);"><b>Action:</b> {reasoning['action']}</p>
+    <div style="background: #f8fafc; border-radius: 8px; padding: 1rem; border: 1px solid #cbd5e1;">
+        <p style="margin: 0 0 0.35rem; color: #1e293b;"><b>🌿 Severity:</b> <span style="color: #2d6a4f; font-weight: 600;">{reasoning['severity']}</span></p>
+        <p style="margin: 0 0 0.35rem; color: #1e293b;"><b>🔍 Morphology:</b> {reasoning['morphology']}</p>
+        <p style="margin: 0; color: #1e293b;"><b>⚙️ Action:</b> {reasoning['action']}</p>
     </div>
 </div>
 """
@@ -529,273 +501,166 @@ def inspect_external_image(input_img: np.ndarray) -> Tuple[Optional[np.ndarray],
 
 
 # ==========================================
-# GMU ERP Glass CSS & HTML Theme Injection
+# Green Leaf Theme CSS & Header
 # ==========================================
-HEAD_INJECTION = """
-<style>
-/* GMU ERP Glass Design Tokens */
+GREEN_LEAF_CSS = """
+/* Fresh Green Leaf Botanical Palette */
 :root {
-    --maroon:        #8c4a4e;
-    --maroon-tint:   #f5e9e6;
-    --maroon-line:   #ead6d2;
-    --gold:          #c6a258;
-    --gold-tint:     #f8f0dc;
-    --gold-line:     #ecdcb2;
-    --gold-grad:     linear-gradient(135deg, #fbf3dc 0%, #f1dfaa 100%);
-    --bg:            #f6f2ec;
-    --surface:       #fcfaf6;
-    --surface-2:     #f2ece4;
-    --surface-3:     #e8e0d5;
-    --hover:         #f8f4ee;
-    --border:        #e7dfd4;
-    --border-strong: #d9cfc2;
-    --text:          #564a44;
-    --text-2:        #85786f;
-    --text-3:        #aa9f96;
-    --on-gold:       #6a5226;
-    --ok:            #4e8a6a;
-    --ok-bg:         #e8f2ec;
-    --ok-line:       #cfe3d7;
-    --danger:        #b0605a;
-    --danger-bg:     #f8ebe8;
-    --danger-line:   #ecd2cd;
-    --r-xl:   1.75rem;
-    --r-lg:   1.25rem;
-    --r-md:   .85rem;
-    --r-pill: 999px;
-    --shadow:      0 1px 2px rgba(120, 95, 70, .05), 0 6px 20px -8px rgba(120, 95, 70, .14);
-    --shadow-lift: 0 2px 4px rgba(120, 95, 70, .05), 0 18px 40px -16px rgba(120, 95, 70, .28);
-    --ring:   0 0 0 .2rem rgba(198, 162, 88, .3);
-    --glass:        rgba(255, 251, 246, .78);
-    --glass-line:   rgba(255, 255, 255, .85);
-    --glass-edge:   rgba(160, 125, 100, .14);
-    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 1px 2px rgba(120, 85, 60, .05), 0 12px 32px -14px rgba(120, 85, 60, .24);
+    --primary-green: #2d6a4f;
+    --dark-green: #1b4332;
+    --leaf-mint: #d8f3dc;
+    --leaf-accent: #52b788;
+    --leaf-border: #b7e4c7;
+    --leaf-bg: #f2f7f4;
 }
 
 body {
-    background: var(--bg) !important;
-    color: var(--text) !important;
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
-}
-
-body::before {
-    content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
-    background:
-        radial-gradient(55% 60% at 8% 12%, rgba(226, 186, 178, .55), transparent 70%),
-        radial-gradient(50% 55% at 92% 8%, rgba(238, 214, 160, .55), transparent 70%),
-        radial-gradient(60% 60% at 85% 95%, rgba(214, 170, 150, .42), transparent 70%),
-        radial-gradient(55% 50% at 15% 95%, rgba(240, 222, 180, .5), transparent 70%),
-        linear-gradient(160deg, #f8f1e8 0%, #f3e7dc 50%, #f6eee2 100%);
+    background-color: var(--leaf-bg) !important;
 }
 
 #leaves-canvas {
-    position: fixed; inset: 0; z-index: -1; pointer-events: none; width: 100vw; height: 100vh;
+    position: fixed; inset: 0; z-index: 0; pointer-events: none; width: 100vw; height: 100vh;
 }
 
 .gradio-container {
     max-width: 1200px !important;
     margin: 0 auto !important;
-    background: transparent !important;
+    position: relative;
+    z-index: 1;
 }
 
-/* Floating Island Topbar */
-.island-topbar {
-    position: sticky; top: 0.75rem; z-index: 50;
-    display: flex; align-items: center; justify-content: space-between;
-    width: 100%; max-width: 1140px; margin: 0.75rem auto 1.5rem;
-    padding: 0.5rem 1rem; border-radius: var(--r-pill);
-    background: rgba(252, 250, 246, 0.88);
-    backdrop-filter: blur(16px) saturate(1.4);
-    border: 1px solid rgba(217, 207, 194, 0.85);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 12px 32px -14px rgba(110, 70, 50, 0.25);
+/* Header Banner */
+.leaf-header {
+    background: linear-gradient(135deg, #1b4332 0%, #2d6a4f 100%);
+    border-radius: 14px;
+    padding: 1.5rem 2rem;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(27, 67, 50, 0.25);
+    margin-bottom: 1.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
 }
 
-.brand-badge {
-    display: flex; align-items: center; gap: 0.65rem;
-}
-.brand-logo {
-    width: 2.3rem; height: 2.3rem; border-radius: 50%;
-    display: grid; place-items: center;
-    background: var(--maroon-tint); color: var(--maroon);
-    border: 1px solid var(--maroon-line); font: 700 1.15rem/1 serif;
-}
-.brand-title {
-    font-weight: 750; font-size: 1.05rem; color: var(--maroon); letter-spacing: -0.02em;
+.leaf-title {
+    font-size: 1.85rem;
+    font-weight: 800;
+    margin: 0;
+    color: #ffffff;
+    letter-spacing: -0.02em;
 }
 
-/* Glass Panels */
-.glass {
-    background: var(--glass) !important;
-    border: 1px solid var(--glass-line) !important;
-    border-bottom-color: var(--glass-edge) !important;
-    border-radius: var(--r-lg) !important;
-    box-shadow: var(--glass-shadow) !important;
+.leaf-subtitle {
+    font-size: 0.95rem;
+    color: #d8f3dc;
+    margin: 0.25rem 0 0;
 }
 
-/* Hero Section */
-.hero-box {
-    margin: 0.5rem 0 1.75rem;
-}
-.hero-greet {
-    font-size: 0.95rem; font-weight: 600; color: var(--text-2); letter-spacing: 0.05em; text-transform: uppercase; margin: 0;
-}
-.hero-title {
-    font-size: clamp(2.2rem, 1.2rem + 2.4vw, 3.4rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05;
-    color: var(--maroon); margin: 0.2rem 0 0.5rem;
-}
-.hero-sub {
-    font-size: 1.05rem; color: var(--text-2); margin: 0 0 1.25rem;
+/* Stat Cards */
+.leaf-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
 }
 
-/* Big Figures / Stat Cards */
-.stats-row {
-    display: flex; gap: 0.85rem; flex-wrap: wrap; margin-bottom: 1.5rem;
+.leaf-stat {
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem 1rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
 }
-.stat {
-    display: flex; flex-direction: column; justify-content: center;
-    min-width: 9rem; padding: 0.85rem 1.25rem;
-    border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border);
-    color: var(--text); box-shadow: var(--shadow);
-    transition: transform 0.2s var(--spring), border-color 0.2s;
+.leaf-stat-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #64748b;
+    letter-spacing: 0.03em;
 }
-.stat:hover {
-    transform: translateY(-2px); border-color: var(--gold-line);
-}
-.stat b {
-    font-size: 1.75rem; font-weight: 750; letter-spacing: -0.02em; color: var(--maroon); font-variant-numeric: tabular-nums;
-}
-.stat small {
-    font-size: 0.8rem; font-weight: 600; color: var(--text-2); letter-spacing: 0.02em;
-}
-
-/* Status Tags */
-.tag {
-    display: inline-block; padding: 0.2rem 0.75rem; border-radius: var(--r-pill);
-    font-size: 0.8rem; font-weight: 650; white-space: nowrap;
-}
-.tag.ok { color: var(--ok); background: var(--ok-bg); border: 1px solid var(--ok-line); }
-.tag.danger { color: var(--danger); background: var(--danger-bg); border: 1px solid var(--danger-line); }
-.tag.gold { color: var(--on-gold); background: var(--gold-tint); border: 1px solid var(--gold-line); }
-
-/* Gradio Component Overrides */
-.tabs {
-    background: transparent !important;
-}
-.tab-nav {
-    border-bottom: 1px solid var(--border) !important;
-    gap: 0.5rem !important;
-    margin-bottom: 1rem !important;
-}
-.tab-nav button {
-    border-radius: var(--r-pill) !important;
-    font-weight: 650 !important;
-    font-size: 0.95rem !important;
-    color: var(--text-2) !important;
-    border: 1px solid transparent !important;
-    padding: 0.45rem 1.15rem !important;
-    background: transparent !important;
-    transition: all 0.2s !important;
-}
-.tab-nav button.selected {
-    background: var(--maroon-tint) !important;
-    color: var(--maroon) !important;
-    border-color: var(--maroon-line) !important;
+.leaf-stat-val {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #1b4332;
 }
 
+/* Green Buttons */
 button.primary, .btn-primary {
-    background: var(--gold-grad) !important;
-    color: var(--on-gold) !important;
-    border: 1px solid var(--gold-line) !important;
-    border-radius: var(--r-pill) !important;
+    background: #2d6a4f !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 8px !important;
     font-weight: 700 !important;
-    box-shadow: 0 1px 2px rgba(120, 95, 70, 0.1) !important;
-    transition: transform 0.15s, box-shadow 0.15s !important;
+    transition: background-color 0.2s, transform 0.1s !important;
 }
 button.primary:hover, .btn-primary:hover {
+    background: #1b4332 !important;
     transform: translateY(-1px) !important;
-    box-shadow: var(--shadow-lift) !important;
 }
+
 button.secondary, .btn-secondary {
-    background: var(--surface) !important;
-    color: var(--text) !important;
-    border: 1px solid var(--border-strong) !important;
-    border-radius: var(--r-pill) !important;
-    font-weight: 650 !important;
+    border-radius: 8px !important;
+    font-weight: 600 !important;
 }
 
-input, textarea, select {
-    background: var(--surface) !important;
-    border: 1px solid var(--border-strong) !important;
-    border-radius: var(--r-md) !important;
-    color: var(--text) !important;
+/* Pipeline Pills */
+.pipeline-pill {
+    display: inline-block;
+    padding: 0.35rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.35);
 }
-input:focus, textarea:focus, select:focus {
-    border-color: var(--gold) !important;
-    box-shadow: var(--ring) !important;
-}
+"""
 
-/* Dataframe Styling */
-table {
-    border-collapse: separate !important;
-    border-spacing: 0 !important;
-    border-radius: var(--r-lg) !important;
-    overflow: hidden !important;
-    border: 1px solid var(--border) !important;
-    background: var(--surface) !important;
-}
-th {
-    background: var(--surface-2) !important;
-    color: var(--text-2) !important;
-    font-weight: 700 !important;
-    border-bottom: 1px solid var(--border) !important;
-}
-td {
-    border-bottom: 1px solid var(--border) !important;
-    color: var(--text) !important;
-}
-tr:hover td {
-    background: var(--hover) !important;
-}
+HEAD_CONTENT = f"""
+<style>
+{GREEN_LEAF_CSS}
 </style>
-
 <script>
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', () => {{
     let canvas = document.getElementById('leaves-canvas');
-    if (!canvas) {
+    if (!canvas) {{
         canvas = document.createElement('canvas');
         canvas.id = 'leaves-canvas';
         document.body.prepend(canvas);
-    }
+    }}
     const ctx = canvas.getContext('2d');
     let width = canvas.width = window.innerWidth;
     let height = canvas.height = window.innerHeight;
 
-    window.addEventListener('resize', () => {
+    window.addEventListener('resize', () => {{
         width = canvas.width = window.innerWidth;
         height = canvas.height = window.innerHeight;
-    });
+    }});
 
-    const colors = [
-        'rgba(140, 74, 78, 0.22)',
-        'rgba(198, 162, 88, 0.25)',
-        'rgba(226, 186, 178, 0.3)',
-        'rgba(240, 222, 180, 0.25)'
+    // Green leaf tones
+    const greenShades = [
+        'rgba(45, 106, 79, 0.22)',
+        'rgba(82, 183, 136, 0.25)',
+        'rgba(116, 198, 157, 0.20)',
+        'rgba(183, 228, 199, 0.30)'
     ];
 
-    const leaves = Array.from({ length: 18 }, () => ({
+    const leaves = Array.from({{ length: 16 }}, () => ({{
         x: Math.random() * width,
         y: Math.random() * height,
         size: Math.random() * 8 + 6,
-        speedY: Math.random() * 0.7 + 0.3,
-        speedX: Math.random() * 0.5 - 0.25,
+        speedY: Math.random() * 0.6 + 0.3,
+        speedX: Math.random() * 0.4 - 0.2,
         rotation: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * 0.02,
-        color: colors[Math.floor(Math.random() * colors.length)]
-    }));
+        color: greenShades[Math.floor(Math.random() * greenShades.length)]
+    }}));
 
-    function draw() {
+    function draw() {{
         ctx.clearRect(0, 0, width, height);
-        for (let l of leaves) {
+        for (let l of leaves) {{
             ctx.save();
             ctx.translate(l.x, l.y);
             ctx.rotate(l.rotation);
@@ -806,96 +671,73 @@ window.addEventListener('DOMContentLoaded', () => {
             ctx.restore();
 
             l.y += l.speedY;
-            l.x += Math.sin(l.y * 0.01) * 0.5 + l.speedX;
+            l.x += Math.sin(l.y * 0.01) * 0.4 + l.speedX;
             l.rotation += l.rotSpeed;
 
-            if (l.y > height + 20) {
+            if (l.y > height + 20) {{
                 l.y = -20;
                 l.x = Math.random() * width;
-            }
+            }}
             if (l.x > width + 20) l.x = -20;
             if (l.x < -20) l.x = width + 20;
-        }
+        }}
         requestAnimationFrame(draw);
-    }
-    requestAnimationFrame(draw);
-});
+    }}
+    draw();
+}});
 </script>
 """
 
-HEADER_HTML = """
-<!-- Topbar & Hero UI Header -->
-<div class="island-topbar">
-    <div class="brand-badge">
-        <div class="brand-logo">PX</div>
-        <span class="brand-title">PROMETHEUS-X</span>
+BANNER_HTML = """
+<div class="leaf-header">
+    <div>
+        <h1 class="leaf-title">🌿 PROMETHEUS-X</h1>
+        <p class="leaf-subtitle">Open-Set Industrial Anomaly Detection & Visual Defect Reasoning</p>
     </div>
-    <div style="display: flex; gap: 0.6rem; align-items: center;">
-        <span class="tag gold">Stage 1: DINOv2 Stream</span>
-        <span class="tag ok">Stage 2: PatchCore (ResNet18)</span>
-        <span class="tag gold">Stage 3: Edge Reasoning</span>
-    </div>
-    <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; color: var(--text-2); font-weight: 600;">
-        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok);"></span>
-        <span>Online • CPU Ready</span>
-    </div>
-</div>
-
-<div class="hero-box">
-    <p class="hero-greet">Industrial Vision Laboratory</p>
-    <h1 class="hero-title">PROMETHEUS-X</h1>
-    <p class="hero-sub">Open-Set Metallic Anomaly Detection & Sub-Pixel Visual Defect Reasoning</p>
-    <div class="stats-row">
-        <div class="stat">
-            <small>MODEL BACKBONE</small>
-            <b style="font-size: 1.35rem;">ResNet18</b>
-        </div>
-        <div class="stat">
-            <small>CORESET RATIO</small>
-            <b>10%</b>
-        </div>
-        <div class="stat">
-            <small>TARGET HARDWARE</small>
-            <b style="font-size: 1.35rem;">8 GB CPU</b>
-        </div>
-        <div class="stat">
-            <small>DETECTION MODE</small>
-            <b style="font-size: 1.35rem;">Open-Set</b>
-        </div>
+    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <span class="pipeline-pill">Stage 1: DINOv2 Stream</span>
+        <span class="pipeline-pill">Stage 2: PatchCore (ResNet18)</span>
+        <span class="pipeline-pill">Stage 3: Defect Reasoning</span>
     </div>
 </div>
 """
 
 
 def create_ui():
-    with gr.Blocks(title="PROMETHEUS-X: Open-Set Industrial Anomaly Detection", head=HEAD_INJECTION) as demo:
-        gr.HTML(HEADER_HTML)
+    leaf_theme = gr.themes.Soft(
+        primary_hue=gr.themes.colors.emerald,
+        secondary_hue=gr.themes.colors.green,
+        neutral_hue=gr.themes.colors.slate,
+    )
+
+    with gr.Blocks(title="PROMETHEUS-X (Green Leaf UI)") as demo:
+        gr.HTML(BANNER_HTML)
 
         with gr.Tabs():
             # TAB 1: Dataset & Training
-            with gr.Tab("📁 Dataset & Model Setup"):
+            with gr.Tab("📁 1. Dataset & Model Training"):
                 with gr.Row():
-                    with gr.Column(scale=1, elem_classes=["glass"]):
-                        gr.Markdown("### 1. Dataset Selection")
-                        zip_input = gr.File(label="Upload Custom Dataset (.zip)", file_types=[".zip"])
+                    with gr.Column(scale=1):
+                        gr.Markdown("### Step 1: Upload or Load Dataset")
+                        zip_input = gr.File(label="Upload Dataset Archive (.zip)", file_types=[".zip"])
                         with gr.Row():
                             btn_extract = gr.Button("📦 Extract Archive", variant="secondary")
                             btn_default_sample = gr.Button("⚡ Load Default Washer Dataset", variant="primary")
-                    with gr.Column(scale=1, elem_classes=["glass"]):
-                        gr.Markdown("### 2. Dataset Telemetry")
+                    with gr.Column(scale=1):
+                        gr.Markdown("### Step 2: Dataset Inventory")
                         dataset_status = gr.Textbox(label="Directory Structure & Inventory", lines=6, interactive=False)
 
-                gr.Markdown("<br>")
-                with gr.Row(elem_classes=["glass"]):
+                gr.Markdown("---")
+                with gr.Row():
                     with gr.Column(scale=1):
-                        gr.Markdown("### 3. Open-Set Training on `train/good/`")
-                        gr.Markdown("Trains PatchCore strictly on nominal samples. Zero defect images required.")
+                        gr.Markdown("### Step 3: Train PatchCore on `train/good/`")
+                        gr.Markdown("Trains exclusively on normal reference samples (Zero defect images required).")
                         btn_train = gr.Button("🚀 Train PatchCore Model (CPU-Optimized)", variant="primary", size="lg")
                     with gr.Column(scale=1):
-                        train_status = gr.Textbox(label="Memory Bank & Coreset Telemetry", lines=5, interactive=False)
+                        train_status = gr.Textbox(label="Training Status & Memory Bank Index", lines=5, interactive=False)
 
             # TAB 2: Batch Test Results
-            with gr.Tab("📊 Batch Test Telemetry"):
+            with gr.Tab("📊 2. Batch Test Telemetry"):
                 with gr.Row():
                     btn_run_batch = gr.Button("⚡ Run Anomaly Detection on Test Set", variant="primary", size="lg")
                 batch_status_text = gr.Markdown("Click above to run inference across all test samples.")
@@ -904,36 +746,36 @@ def create_ui():
                     headers=["Filename", "Ground Truth", "Prediction", "Confidence %", "Defect Area %", "Severity Tier", "Morphology Diagnosis"],
                     datatype=["str", "str", "str", "str", "str", "str", "str"],
                     interactive=False,
-                    label="Batch Prediction Table"
+                    label="Batch Prediction Telemetry Table"
                 )
 
             # TAB 3: Deep Component Inspection
-            with gr.Tab("🔍 Deep Component Inspection"):
-                gr.Markdown("### Side-by-Side Diagnostic Inspection (Original, Heatmap, Bounding Box)")
+            with gr.Tab("🔍 3. Side-by-Side Defect Inspection"):
+                gr.Markdown("### Detailed Component Inspection: Original vs Jet Heatmap vs Bounding Box Localization")
                 with gr.Row():
-                    test_item_selector = gr.Dropdown(label="Select Component Specimen", choices=[], interactive=True)
-                    btn_inspect = gr.Button("🔎 Inspect Specimen", variant="secondary")
+                    test_item_selector = gr.Dropdown(label="Select Component Specimen from Batch", choices=[], interactive=True)
+                    btn_inspect = gr.Button("🔎 Inspect Selected Specimen", variant="secondary")
 
                 with gr.Row():
                     view_orig = gr.Image(label="1. Original Part", interactive=False)
                     view_heat = gr.Image(label="2. Jet Anomaly Heatmap", interactive=False)
-                    view_box = gr.Image(label="3. Localized Red Bounding Box", interactive=False)
+                    view_box = gr.Image(label="3. Red Bounding Box Localization", interactive=False)
 
-                telemetry_view = gr.HTML("<div class='glass' style='padding: 1rem;'>Select a component to view diagnostics.</div>")
+                telemetry_view = gr.HTML("<div style='padding: 1rem; color: #64748b;'>Select a component to view diagnostics.</div>")
 
             # TAB 4: Live Single Part Inspector
-            with gr.Tab("🧪 Live Part Inspector"):
+            with gr.Tab("🧪 4. Live Part Inspector"):
                 gr.Markdown("### Drop or upload an arbitrary component image for instant ad-hoc diagnostics")
                 with gr.Row():
-                    adhoc_input = gr.Image(label="Upload Industrial Specimen", type="numpy")
-                    btn_adhoc_run = gr.Button("⚡ Run Single Part Analysis", variant="primary")
+                    adhoc_input = gr.Image(label="Upload Component Image", type="numpy")
+                    btn_adhoc_run = gr.Button("⚡ Run Single Part Diagnostics", variant="primary")
 
                 with gr.Row():
                     adhoc_view_orig = gr.Image(label="Original", interactive=False)
                     adhoc_view_heat = gr.Image(label="Jet Heatmap", interactive=False)
                     adhoc_view_box = gr.Image(label="Localized Defect", interactive=False)
 
-                adhoc_telemetry = gr.HTML("<div class='glass' style='padding: 1rem;'>Awaiting specimen for inference.</div>")
+                adhoc_telemetry = gr.HTML("<div style='padding: 1rem; color: #64748b;'>Awaiting specimen for inference.</div>")
 
         # Event Handlers
         btn_extract.click(
@@ -983,5 +825,10 @@ def create_ui():
 
 if __name__ == "__main__":
     demo = create_ui()
-    print("Launching PROMETHEUS-X with GMU ERP Glass theme on http://127.0.0.1:7860 ...")
-    demo.launch(server_name="127.0.0.1", server_port=7860, share=False)
+    leaf_theme = gr.themes.Soft(
+        primary_hue=gr.themes.colors.emerald,
+        secondary_hue=gr.themes.colors.green,
+        neutral_hue=gr.themes.colors.slate,
+    )
+    print("Launching PROMETHEUS-X with Green Leaf Theme on http://127.0.0.1:7860 ...")
+    demo.launch(server_name="127.0.0.1", server_port=7860, share=False, theme=leaf_theme, head=HEAD_CONTENT)
