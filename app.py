@@ -18,6 +18,8 @@ import os
 import sys
 import time
 import glob
+import zipfile
+import shutil
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 
@@ -49,16 +51,16 @@ st.markdown("""
     /* Google Fonts */
     @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
-    /* Global Background: Mint / Sage Green with Depth */
+    /* Global Background: Ultra-Light Mint / Sage Green (100% Light Theme) */
     .stApp {
-        background: linear-gradient(145deg, #CFE3D3 0%, #BCD8C4 50%, #B2D1BA 100%) !important;
+        background: linear-gradient(135deg, #F0F8F3 0%, #E6F3EB 45%, #DFEFE5 100%) !important;
         font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif !important;
-        color: #1B382B !important;
+        color: #214432 !important;
         min-height: 100vh;
         overflow-x: hidden;
     }
 
-    /* Floating Animated Leaves Background */
+    /* Floating Animated Leaves Background - Light & Airy */
     .leaves-container {
         position: fixed;
         top: 0;
@@ -72,12 +74,12 @@ st.markdown("""
 
     .leaf {
         position: absolute;
-        width: 32px;
-        height: 20px;
-        background: radial-gradient(ellipse at 40% 40%, #528B6A 0%, #3B6F50 80%, #2A543B 100%);
+        width: 30px;
+        height: 18px;
+        background: radial-gradient(ellipse at 40% 40%, #7CB994 0%, #5E9F76 80%, #4A8760 100%);
         border-radius: 80% 0 80% 0;
-        opacity: 0.55;
-        filter: drop-shadow(0 2px 4px rgba(27, 56, 43, 0.15));
+        opacity: 0.40;
+        filter: drop-shadow(0 2px 4px rgba(45, 90, 60, 0.08));
         animation: floatLeaf 18s linear infinite;
     }
 
@@ -88,7 +90,7 @@ st.markdown("""
         left: 10%;
         width: 80%;
         height: 1px;
-        background: rgba(255, 255, 255, 0.35);
+        background: rgba(255, 255, 255, 0.45);
         transform: rotate(5deg);
     }
 
@@ -111,18 +113,18 @@ st.markdown("""
             opacity: 0;
         }
         10% {
-            opacity: 0.6;
+            opacity: 0.45;
         }
         50% {
-            transform: translateX(80px) rotate(160deg) rotateY(180deg);
-            opacity: 0.7;
+            transform: translateX(70px) rotate(160deg) rotateY(180deg);
+            opacity: 0.50;
         }
         90% {
-            opacity: 0.5;
+            opacity: 0.35;
         }
         100% {
             top: 105%;
-            transform: translateX(-40px) rotate(360deg) rotateY(360deg);
+            transform: translateX(-35px) rotate(360deg) rotateY(360deg);
             opacity: 0;
         }
     }
@@ -145,7 +147,7 @@ st.markdown("""
     }
     .brand-leaf-icon {
         font-size: 40px;
-        filter: drop-shadow(0 2px 6px rgba(45, 90, 70, 0.2));
+        filter: drop-shadow(0 2px 6px rgba(45, 90, 70, 0.15));
     }
     .brand-title {
         font-size: 32px;
@@ -157,55 +159,54 @@ st.markdown("""
     }
     .brand-subtitle {
         font-size: 15px;
-        color: #3E614D;
+        color: #43765A;
         margin-top: 4px;
         margin-bottom: 0;
         font-weight: 500;
     }
 
-    /* Clean White Cards */
+    /* Pure White Cards with Light Borders */
     .white-card {
-        background: rgba(255, 255, 255, 0.94);
-        backdrop-filter: blur(8px);
-        border: 1px solid rgba(220, 235, 225, 0.9);
+        background: #FFFFFF !important;
+        border: 1px solid #D5E8DC !important;
         border-radius: 16px;
         padding: 24px;
-        box-shadow: 0 4px 20px rgba(27, 56, 43, 0.06);
+        box-shadow: 0 4px 18px rgba(35, 75, 50, 0.04) !important;
         margin-bottom: 20px;
     }
 
     .card-label {
         font-size: 12px;
         font-weight: 700;
-        color: #4C755E;
+        color: #4C8264;
         text-transform: uppercase;
         letter-spacing: 1.2px;
         margin-bottom: 14px;
         display: block;
     }
 
-    /* Dropzone area matching screenshot */
+    /* Light Dropzone area */
     .dropzone-box {
-        border: 2px dashed #9EBEA8;
+        border: 2px dashed #A6D0B7;
         border-radius: 12px;
-        background: #F4FAF5;
+        background: #F7FCF9;
         padding: 36px 20px;
         text-align: center;
-        color: #3D634E;
+        color: #386B4E;
         font-size: 15px;
         font-weight: 500;
         transition: all 0.2s ease;
         margin-bottom: 16px;
     }
     .dropzone-box:hover {
-        border-color: #35674A;
-        background: #EDF7EF;
+        border-color: #4C976C;
+        background: #EFF8F2;
     }
 
-    /* Console terminal box matching screenshot */
+    /* Light Console terminal box */
     .console-box {
-        background: #F4FAF5;
-        border: 1px solid #D1E5D6;
+        background: #F7FCF9;
+        border: 1px solid #D4E8DC;
         border-radius: 12px;
         padding: 16px 20px;
         min-height: 230px;
@@ -213,36 +214,133 @@ st.markdown("""
         overflow-y: auto;
         font-family: 'JetBrains Mono', monospace;
         font-size: 13.5px;
-        color: #2F5942;
+        color: #26553B;
         line-height: 1.6;
     }
 
-    /* Dark Forest Green Buttons matching screenshot */
+    /* Vibrant Light Emerald Buttons (No Dark Buttons) */
     .stButton>button {
-        background-color: #2F5D44 !important;
+        background-color: #387B54 !important;
         color: #FFFFFF !important;
         border: none !important;
         border-radius: 10px !important;
         font-weight: 600 !important;
         font-size: 14px !important;
         padding: 10px 22px !important;
-        box-shadow: 0 3px 10px rgba(47, 93, 68, 0.25) !important;
+        box-shadow: 0 2px 8px rgba(56, 123, 84, 0.22) !important;
         transition: all 0.15s ease-in-out !important;
     }
     .stButton>button:hover {
-        background-color: #244B36 !important;
+        background-color: #2D6B47 !important;
         transform: translateY(-1px) !important;
-        box-shadow: 0 5px 14px rgba(47, 93, 68, 0.35) !important;
+        box-shadow: 0 4px 12px rgba(56, 123, 84, 0.3) !important;
     }
 
-    /* Metric Cards */
+    /* Metric Cards - Light & Clean */
     .metric-card {
-        background: rgba(255, 255, 255, 0.95);
-        border: 1px solid #D6E6DB;
+        background: #FFFFFF !important;
+        border: 1px solid #D6E8DC !important;
         border-radius: 12px;
         padding: 14px 18px;
-        box-shadow: 0 2px 8px rgba(31, 61, 43, 0.04);
+        box-shadow: 0 2px 8px rgba(35, 75, 50, 0.03);
         text-align: center;
+    }
+    .metric-value {
+        font-size: 26px;
+        font-weight: 700;
+        color: #225138;
+        line-height: 1.2;
+    }
+    .metric-label {
+        font-size: 11px;
+        font-weight: 700;
+        color: #55876B;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        margin-top: 4px;
+    }
+
+    /* Status Badges - Light Pastel */
+    .badge-pass {
+        background-color: #E2F5E7;
+        color: #1A6937;
+        border: 1px solid #B8E4C3;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .badge-flagged {
+        background-color: #FFF2DF;
+        color: #BF5E00;
+        border: 1px solid #FFDEB0;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .badge-confirmed {
+        background-color: #FCE8E6;
+        color: #B8201D;
+        border: 1px solid #F7C6C2;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .badge-uncertain {
+        background-color: #FEF7DE;
+        color: #9C5700;
+        border: 1px solid #FEEAAB;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .badge-cleared {
+        background-color: #E6F1FE;
+        color: #1765CC;
+        border: 1px solid #C5DEFC;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-weight: 600;
+        font-size: 13px;
+    }
+
+    /* Review Item Card */
+    .review-item-card {
+        background: #FFFFFF !important;
+        border: 1px solid #D6E8DC !important;
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 8px rgba(35, 75, 50, 0.03);
+    }
+
+    /* Tabs Styling */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.6) !important;
+        border: 1px solid #DCECE1;
+        padding: 6px;
+        border-radius: 12px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px;
+        padding: 8px 16px;
+        font-weight: 600;
+        color: #35674A;
+    }
+    .stTabs [aria-selected="true"] {
+        background: #FFFFFF !important;
+        color: #1F3D2B !important;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+    }
+
+    /* Sidebar Styling */
+    [data-testid="stSidebar"] {
+        background: rgba(244, 250, 246, 0.96) !important;
+        border-right: 1px solid #D2E6DA !important;
     }
     .metric-value {
         font-size: 26px;
@@ -488,69 +586,155 @@ card_col1, card_col2 = st.columns(2)
 with card_col1:
     st.markdown("""
     <div class="white-card">
-        <span class="card-label">ADD IMAGE</span>
+        <span class="card-label">ADD IMAGE / ZIP DATASET</span>
     </div>
     """, unsafe_allow_html=True)
     
     uploaded_file = st.file_uploader(
-        "Click or drop a product photo here",
-        type=["png", "jpg", "jpeg", "bmp", "tiff", "webp"],
+        "Click or drop a product photo or .zip archive here",
+        type=["zip", "png", "jpg", "jpeg", "bmp", "tiff", "webp"],
         label_visibility="collapsed"
     )
     
-    check_btn = st.button("Check image", use_container_width=True)
+    check_btn = st.button("Check image / Inspect Zip", use_container_width=True)
     
     if check_btn:
         if uploaded_file is not None:
-            if not st.session_state.normal_fit_done:
-                st.warning("Please fit models on normal images first (sidebar).")
-            else:
-                user_pil = Image.open(uploaded_file).convert("RGB")
-                fname = uploaded_file.name
+            t_str = time.strftime("%H:%M:%S")
+            fname = uploaded_file.name
+            
+            # Case 1: Uploaded ZIP Archive
+            if fname.lower().endswith(".zip"):
+                st.session_state.console_logs.append(f"[{t_str}] Extracting uploaded archive: {fname}...")
+                extract_root = "results/uploaded_dataset"
+                os.makedirs(extract_root, exist_ok=True)
+                zip_folder = os.path.join(extract_root, Path(fname).stem)
+                os.makedirs(zip_folder, exist_ok=True)
                 
-                # Timestamp
-                t_str = time.strftime("%H:%M:%S")
-                st.session_state.console_logs.append(f"[{t_str}] Processing uploaded photo: {fname}")
-                
-                # Stage 1
-                s1_res = st.session_state.stage1_model.predict(user_pil)
-                if s1_res["is_flagged"]:
-                    st.session_state.console_logs.append(
-                        f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} >= {s1_res['threshold']:.3f} &rarr; FLAGGED ({s1_res['severity']})"
-                    )
-                    # Stage 2
-                    s2_res = st.session_state.stage2_model.verify(user_pil)
-                    st.session_state.console_logs.append(
-                        f"[{t_str}] Stage 2 (DINOv2 Closer Look): Score {s2_res['verifier_score']:.4f} &rarr; Verdict: {s2_res['verdict']}"
-                    )
-                    # VLM Explainer
-                    exp = st.session_state.vlm_explainer.explain(
-                        user_pil, s1_res["heatmap"], s1_res["raw_score"], s1_res["severity"],
-                        s2_res["verdict"], s2_res["verifier_score"]
-                    )
-                    st.session_state.console_logs.append(f"[{t_str}] VLM Diagnostic: {exp['defect_type']}. {exp['recommendation']}")
+                with zipfile.ZipFile(uploaded_file, "r") as z:
+                    z.extractall(zip_folder)
                     
-                    # Add to Review Queue
-                    st.session_state.review_queue.append({
-                        "image_name": fname,
-                        "image_path": "uploaded",
-                        "pil_image": user_pil,
-                        "stage1_res": s1_res,
-                        "stage2_res": s2_res,
-                        "explanation": exp,
-                        "priority": s2_res["priority"],
-                        "timestamp": t_str
+                all_zip_imgs = scan_images(zip_folder)
+                st.session_state.console_logs.append(f"[{t_str}] Extracted {len(all_zip_imgs)} image(s) from zip.")
+                
+                # Check for normal vs inspection split
+                zip_normal = [p for p in all_zip_imgs if is_ground_truth_good(p) is True]
+                zip_inspect = [p for p in all_zip_imgs if is_ground_truth_good(p) is not True]
+                if not zip_inspect:
+                    zip_inspect = all_zip_imgs
+                    
+                # Auto-fit if normal images found in zip
+                if zip_normal and not st.session_state.normal_fit_done:
+                    st.session_state.console_logs.append(f"[{t_str}] Auto-fitting Stage 1 & Stage 2 on {len(zip_normal)} normal images...")
+                    s1 = WideResNetPatchCore(coreset_sampling_ratio=0.10)
+                    s1.fit(zip_normal)
+                    st.session_state.stage1_model = s1
+                    
+                    s2 = DINOv2Verifier(coreset_sampling_ratio=0.10)
+                    s2.fit(zip_normal)
+                    st.session_state.stage2_model = s2
+                    st.session_state.normal_fit_done = True
+                    st.session_state.console_logs.append(f"[{t_str}] Fitted: Stage 1 Thresh={s1.threshold:.3f}, Stage 2 Thresh={s2.threshold:.3f}")
+                
+                # Set as active conveyor inspection stream
+                st.session_state.custom_inspect_images = zip_inspect
+                st.session_state.conveyor_index = 0
+                st.session_state.evaluator.reset()
+                st.session_state.processed_results = []
+                
+                # Batch inspect all images in zip
+                st.session_state.console_logs.append(f"[{t_str}] Running Stage 1 & Stage 2 inspection across {len(zip_inspect)} images...")
+                flagged_zip_count = 0
+                for img_path in zip_inspect:
+                    pil_img = Image.open(img_path).convert("RGB")
+                    f_name = Path(img_path).name
+                    s1_res = st.session_state.stage1_model.predict(pil_img)
+                    is_flg = s1_res["is_flagged"]
+                    s2_res = None
+                    exp = None
+                    if is_flg:
+                        flagged_zip_count += 1
+                        s2_res = st.session_state.stage2_model.verify(pil_img)
+                        exp = st.session_state.vlm_explainer.explain(
+                            pil_img, s1_res["heatmap"], s1_res["raw_score"], s1_res["severity"],
+                            s2_res["verdict"], s2_res["verifier_score"]
+                        )
+                        st.session_state.review_queue.append({
+                            "image_name": f_name,
+                            "image_path": img_path,
+                            "pil_image": pil_img,
+                            "stage1_res": s1_res,
+                            "stage2_res": s2_res,
+                            "explanation": exp,
+                            "priority": s2_res["priority"],
+                            "timestamp": time.strftime("%H:%M:%S")
+                        })
+                    st.session_state.evaluator.record_prediction(img_path, is_flg)
+                    st.session_state.processed_results.append({
+                        "image_name": f_name,
+                        "image_path": img_path,
+                        "stage1_score": s1_res["raw_score"],
+                        "stage1_severity": s1_res["severity"],
+                        "stage1_flagged": is_flg,
+                        "stage2_verdict": s2_res["verdict"] if s2_res else "N/A (Passed S1)",
+                        "stage2_score": s2_res["verifier_score"] if s2_res else 0.0,
+                        "ground_truth": is_ground_truth_good(img_path)
                     })
-                    st.session_state.review_queue.sort(key=lambda x: x["priority"])
-                else:
-                    st.session_state.console_logs.append(
-                        f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} < {s1_res['threshold']:.3f} &rarr; PASS (Nominal Specimen)"
-                    )
+                    
+                st.session_state.review_queue.sort(key=lambda x: x["priority"])
+                st.session_state.console_logs.append(
+                    f"[{t_str}] Zip inspection complete! {len(zip_inspect) - flagged_zip_count} passed, {flagged_zip_count} flagged & queued for review."
+                )
                 st.rerun()
+
+            # Case 2: Uploaded Single Image
+            else:
+                if not st.session_state.normal_fit_done:
+                    st.warning("Please fit models on normal images first (sidebar).")
+                else:
+                    user_pil = Image.open(uploaded_file).convert("RGB")
+                    st.session_state.console_logs.append(f"[{t_str}] Processing uploaded photo: {fname}")
+                    
+                    # Stage 1
+                    s1_res = st.session_state.stage1_model.predict(user_pil)
+                    if s1_res["is_flagged"]:
+                        st.session_state.console_logs.append(
+                            f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} >= {s1_res['threshold']:.3f} &rarr; FLAGGED ({s1_res['severity']})"
+                        )
+                        # Stage 2
+                        s2_res = st.session_state.stage2_model.verify(user_pil)
+                        st.session_state.console_logs.append(
+                            f"[{t_str}] Stage 2 (DINOv2 Closer Look): Score {s2_res['verifier_score']:.4f} &rarr; Verdict: {s2_res['verdict']}"
+                        )
+                        # VLM Explainer
+                        exp = st.session_state.vlm_explainer.explain(
+                            user_pil, s1_res["heatmap"], s1_res["raw_score"], s1_res["severity"],
+                            s2_res["verdict"], s2_res["verifier_score"]
+                        )
+                        st.session_state.console_logs.append(f"[{t_str}] VLM Diagnostic: {exp['defect_type']}. {exp['recommendation']}")
+                        
+                        # Add to Review Queue
+                        st.session_state.review_queue.append({
+                            "image_name": fname,
+                            "image_path": "uploaded",
+                            "pil_image": user_pil,
+                            "stage1_res": s1_res,
+                            "stage2_res": s2_res,
+                            "explanation": exp,
+                            "priority": s2_res["priority"],
+                            "timestamp": t_str
+                        })
+                        st.session_state.review_queue.sort(key=lambda x: x["priority"])
+                    else:
+                        st.session_state.console_logs.append(
+                            f"[{t_str}] Stage 1 (WideResNet-50): Score {s1_res['raw_score']:.4f} < {s1_res['threshold']:.3f} &rarr; PASS (Nominal Specimen)"
+                        )
+                    st.rerun()
         else:
             # Check current conveyor item
-            if inspection_images:
-                curr_img_path = inspection_images[st.session_state.conveyor_index % len(inspection_images)]
+            curr_inspect_list = st.session_state.get("custom_inspect_images", inspection_images)
+            if curr_inspect_list:
+                curr_img_path = curr_inspect_list[st.session_state.conveyor_index % len(curr_inspect_list)]
                 test_pil = Image.open(curr_img_path).convert("RGB")
                 fname = Path(curr_img_path).name
                 t_str = time.strftime("%H:%M:%S")
@@ -597,8 +781,11 @@ if not st.session_state.normal_fit_done:
                 st.warning(f"Note: Click 'Fit Models on Normal Images' in the sidebar to initialize ({e}).")
 
 
-# Gather test images
-inspection_images = scan_images(inspect_path)
+# Gather test images (from uploaded ZIP if available, otherwise from folder path)
+if st.session_state.get("custom_inspect_images"):
+    inspection_images = st.session_state.custom_inspect_images
+else:
+    inspection_images = scan_images(inspect_path)
 
 
 # Tabs for Main View
